@@ -3,53 +3,252 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Check-list engins – ouverture du formulaire</title>
+<title>Check-list engin – Lambres 1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
-  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#EDF0ED;color:#17221D;
-       font:16px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;text-align:center;padding:20px}
-  a{color:#0E6B43;font-weight:600}
+:root{--paper:#EDF0ED;--surface:#fff;--line:#D5DBD6;--ink:#17221D;--ink-2:#4D5A53;--ink-3:#7C8781;--brand:#0E6B43;--brand-2:#0A5233;
+  --ok:#17834A;--ok-bg:#E1F2E7;--m:#975800;--m-solid:#E08A00;--m-bg:#FFF0D6;--hs:#B8231A;--hs-solid:#D42B1E;--hs-bg:#FCE4E1;
+  --cond:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;--body:"Barlow","Segoe UI",system-ui,sans-serif;--r:8px}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 var(--body);color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+header{background:var(--brand);color:#fff;padding:14px 18px 13px}
+header h1{margin:0;font:600 24px/1.1 var(--cond)}
+header p{margin:3px 0 0;color:#CFE6D9;font-size:15px}
+main{max-width:760px;margin:0 auto;padding:16px 16px 40px}
+.search{width:100%;height:48px;border:1px solid var(--line);border-radius:var(--r);padding:0 14px;font-size:18px;background:#fff;margin-bottom:14px}
+.sect{margin:18px 0 8px;font:600 18px var(--cond);color:var(--ink-2)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+.eng{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:11px 12px;text-align:left;min-height:62px;cursor:pointer;display:flex;flex-direction:column;justify-content:center}
+.eng:hover{border-color:#AEB8B2}
+.eng b{font:600 21px/1.1 var(--cond);letter-spacing:.01em}
+.eng small{font-size:13px;color:var(--ink-3);margin-top:2px}
+.eng.s-HS{border-color:#F0B1AA;box-shadow:inset 4px 0 0 var(--hs-solid)}
+.eng.s-M{border-color:#F0CE8E;box-shadow:inset 4px 0 0 var(--m-solid)}
+.eng.s-HS small{color:var(--hs);font-weight:600} .eng.s-M small{color:var(--m);font-weight:600}
+.msg{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:22px 18px;text-align:center;color:var(--ink-2)}
+.msg b{display:block;color:var(--ink);font:600 20px var(--cond);margin-bottom:4px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.panel-h{padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+.panel-h h2{margin:0;font:600 34px/1 var(--cond)}
+.panel-h p{margin:4px 0 0;color:var(--ink-2);font-size:15px}
+.panel-b{padding:16px 18px 18px}
+.alert{border-radius:var(--r);padding:14px 16px;margin-bottom:14px}
+.alert h3{margin:0 0 4px;font:600 21px/1.15 var(--cond);display:flex;align-items:center;gap:8px}
+.alert p{margin:4px 0 0}
+.alert.hs{background:var(--hs-solid);color:#fff}
+.alert.m{background:var(--m-bg);color:#5E3A00;border:1px solid #F0CE8E}
+.alert.ok{background:var(--ok-bg);color:#0F5B33}
+.alert .consigne{font-weight:600;margin-top:10px}
+.defs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.def{background:#fff;color:var(--hs);border-radius:999px;padding:3px 11px;font-size:14px;font-weight:600}
+.alert.m .def{color:var(--m)}
+.box{background:var(--paper);border-radius:var(--r);padding:10px 12px;margin-top:10px;font-size:15px;color:var(--ink)}
+.box b{display:block;font-size:12.5px;font-weight:400;color:var(--ink-3)}
+.actions{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.btn{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:var(--r);border:1px solid var(--line);background:#fff;font-weight:600;font-size:17px;text-decoration:none;color:var(--ink);cursor:pointer;padding:0 16px}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:var(--brand-2)}
+.spin{width:18px;height:18px;border:2px solid #CFD6D1;border-top-color:var(--brand);border-radius:50%;display:inline-block;animation:spin .8s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
 </style>
 </head>
 <body>
-<p id="msg">Ouverture du formulaire…</p>
+<header>
+  <h1>Check-list engin</h1>
+  <p id="jour"></p>
+</header>
+<main id="app"><div class="msg"><span class="spin"></span>Chargement des engins…</div></main>
 
 <script>
 /* =========================================================
    RÉGLAGES
    ========================================================= */
-// Lien du formulaire Baserow, sans aucun paramètre
+const API_BASE = "https://checklist-engins-proxy.ymazouz.workers.dev";   // Worker Cloudflare
 const FORMULAIRE = "https://table.pingflow.io/form/iRl9Anuj8ppdmxdoTvfmmpBOcHb5epGm_5GfQDxm4P8";
-
-// Champs toujours pré-remplis
-const FIXES = { "Site": "LAMBRES" };
-
-// Avant cette heure, on remplit la date de la veille (le poste de nuit compte
-// pour le jour où il a commencé, comme dans l'application de suivi)
-const HEURE_DEBUT_JOURNEE = 5;
-
-// true = pré-remplir aussi le Poste selon l'heure (Matin 5h-13h, Après-midi 13h-21h, Nuit 21h-5h)
-const PREREMPLIR_POSTE = false;
+const SITE = "LAMBRES";                       // pré-rempli et utilisé pour filtrer les engins
+const HEURE_DEBUT_JOURNEE = 5;                // avant cette heure, la date pré-remplie est celle de la veille
+const LOCALISATIONS_NON_SUIVIES = ["Extérieur"];
+const SECTEURS = ["Assemblage", "En cyclage bouclier", "En cyclage Roue", "Logistique"];
+// Champs Baserow
+const C = { engin: "N° Engin", date: "Date", equipe: "Equipe", commentaire: "Commentaire", site: "Site",
+            suivi: "Suivi maintenance", suiviPar: "Validé par", suiviCommentaire: "Commentaire maintenance", suiviDate: "Date suivi maintenance" };
+const E = { numero: "Numero Engin", secteur: "Secteur", site: "Site", localisation: "Localisation", modele: "Modèle" };
 
 /* ========================================================= */
-const maintenant = new Date();
-const jour = new Date(maintenant);
-if (maintenant.getHours() < HEURE_DEBUT_JOURNEE) jour.setDate(jour.getDate() - 1);
-const deux = n => String(n).padStart(2, "0");
-const date = `${deux(jour.getDate())}/${deux(jour.getMonth() + 1)}/${jour.getFullYear()}`;   // JJ/MM/AAAA
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const pad = n => String(n).padStart(2, "0");
+const txt = v => v == null ? "" : Array.isArray(v) ? v.map(txt).filter(Boolean).join(", ") : typeof v === "object" ? txt(v.value ?? v.name ?? "") : String(v);
+const parseDate = v => { const s = txt(v).trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return `${m[1]}-${m[2]}-${m[3]}`;
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))) return `${m[3]}-${pad(m[2])}-${pad(m[1])}`; return ""; };
+const fr = iso => iso.split("-").reverse().join("/");
+const longDate = iso => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d, 12).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); };
+const cmpNat = (a, b) => String(a).localeCompare(String(b), "fr", { numeric: true });
 
-const params = new URLSearchParams();
-for (const [champ, valeur] of Object.entries(FIXES)) params.set("prefill_" + champ, valeur);
-params.set("prefill_Date", date);
-if (PREREMPLIR_POSTE) {
-  const h = maintenant.getHours();
-  params.set("prefill_Poste", h >= 5 && h < 13 ? "Matin" : h >= 13 && h < 21 ? "Après-midi" : "Nuit");
+// Date de la journée de travail (JJ/MM/AAAA)
+const now = new Date(), jour = new Date(now);
+if (now.getHours() < HEURE_DEBUT_JOURNEE) jour.setDate(jour.getDate() - 1);
+const jourIso = `${jour.getFullYear()}-${pad(jour.getMonth() + 1)}-${pad(jour.getDate())}`;
+$("#jour").textContent = `Lambres 1, ${longDate(jourIso)}`;
+
+function formUrl(engin) {
+  const p = new URLSearchParams();
+  if (SITE) p.set("prefill_" + C.site, SITE);
+  p.set("prefill_" + C.date, fr(jourIso));
+  if (engin) p.set("prefill_" + C.engin, engin);
+  for (const [k, v] of new URLSearchParams(location.search)) if (/^(prefill|hide)_/.test(k)) p.set(k, v);
+  return FORMULAIRE + "?" + p.toString();
 }
-// Paramètres ajoutés au lien de cette page (ex. ?prefill_N° Engin=503660) : transmis au formulaire
-for (const [k, v] of new URLSearchParams(location.search)) if (/^(prefill|hide)_/.test(k)) params.set(k, v);
 
-const url = FORMULAIRE + "?" + params.toString();
-document.getElementById("msg").innerHTML = `Ouverture du formulaire…<br><a href="${url.replace(/"/g, "&quot;")}">Cliquer ici si rien ne se passe</a>`;
-location.replace(url);
+/* ---------- Lecture via le Worker ---------- */
+async function api(table, params) {
+  const u = new URL(API_BASE + "/rows/" + table);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  u.searchParams.set("user_field_names", "true");
+  const r = await fetch(u, { cache: "no-store" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+async function allRows(table) {
+  const first = await api(table, { size: 200, page: 1 }), pages = Math.ceil(first.count / 200), out = [...first.results];
+  for (let p = 2; p <= pages; p++) out.push(...(await api(table, { size: 200, page: p })).results);
+  return out;
+}
+
+/* ---------- Analyse d'une check-list ---------- */
+function analyse(r) {
+  const defs = [];
+  for (const [k, v] of Object.entries(r)) {
+    if (!k.includes("?")) continue;
+    const n = norm(txt(v));
+    const lab = shortLabel(k);
+    if (/^hs\b|urgent/.test(n)) defs.push({ lab, g: "HS" }); else if (/^m\b|maintenance/.test(n)) defs.push({ lab, g: "M" });
+  }
+  const level = defs.some(d => d.g === "HS") ? "HS" : defs.length ? "M" : "OK";
+  const s = norm(txt(r[C.suivi]));
+  const suiviKey = !s ? "" : s.includes("non faite") ? "nonFaite" : s.includes("dysfonctionnement") ? "ras" : s.includes("faite") ? "faite" : "";
+  const t = Date.parse(txt(r[C.suiviDate]));
+  return { id: r.id, date: parseDate(r[C.date]), equipe: txt(r[C.equipe]), commentaire: txt(r[C.commentaire]).trim(), defs, level,
+           suivi: { statut: txt(r[C.suivi]), key: suiviKey, par: txt(r[C.suiviPar]), commentaire: txt(r[C.suiviCommentaire]),
+                    date: isNaN(t) ? "" : new Date(t).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) },
+           resolved: level !== "OK" && (suiviKey === "faite" || suiviKey === "ras") };
+}
+const LIB = [[/nettoyage de l.?engin/, "Nettoyage de l'engin"], [/freinage/, "Freinage"], [/klaxon/, "Klaxon"], [/fourche|chaine/, "Fourches, chaînes et circuit"],
+  [/pneu|bandage|jante/, "Pneus, bandages et jantes"], [/niveau d.?eau/, "Niveau d'eau de la batterie"], [/levage|translation|inclinaison/, "Levage"],
+  [/arret d.?urgence/, "Arrêt d'urgence"], [/gyrophare|blue light|eclairage/, "Gyrophare et éclairage"], [/nettoyage du chariot/, "Nettoyage du chariot"],
+  [/etat visuel de la batterie|appoint d.?eau/, "État de la batterie"], [/huile|refroidissement/, "Huile, frein, refroidissement"]];
+const shortLabel = q => { const n = norm(q); const h = LIB.find(([re]) => re.test(n)); return h ? h[1] : q; };
+
+/* ---------- Données ---------- */
+const S = { engins: [], byId: new Map(), byName: new Map(), latest: new Map(), scan: null };
+
+function noter(r) {                     // garde la check-list la plus récente de chaque engin
+  const v = r[C.engin], id = Array.isArray(v) && v[0] ? v[0].id : null, name = norm(Array.isArray(v) ? txt(v[0]) : txt(v));
+  const e = (id != null && S.byId.get(id)) || S.byName.get(name);
+  if (!e) return;
+  const c = analyse(r), cur = S.latest.get(e.key);
+  if (c.date && (!cur || c.date > cur.date || (c.date === cur.date && c.id > cur.id))) S.latest.set(e.key, c);
+}
+/** Lit la table des check-lists à rebours, par lots de 5 pages, jusqu'à `assez()` ou au début de la table */
+async function scanner(assez) {
+  const sc = S.scan;
+  while (sc.next >= 1 && !assez()) {
+    const pages = []; for (let k = 0; k < 5 && sc.next >= 1; k++) pages.push(sc.next--);
+    const res = await Promise.all(pages.map(p => p === 1 ? sc.head : api("checklist", { size: 200, page: p })));
+    res.forEach(d => d.results.forEach(noter));
+  }
+}
+async function charger() {
+  const rows = await allRows("engins");
+  for (const r of rows) {
+    const nom = txt(r[E.numero]).trim(); if (!nom) continue;
+    const site = txt(r[E.site]), loc = txt(r[E.localisation]);
+    if (SITE && site && !norm(site).includes(norm(SITE))) continue;
+    if (loc && LOCALISATIONS_NON_SUIVIES.some(x => norm(loc).includes(norm(x)))) continue;
+    const e = { key: "id:" + r.id, nom, secteur: txt(r[E.secteur]), modele: txt(r[E.modele]).trim() };
+    S.engins.push(e); S.byId.set(r.id, e); S.byName.set(norm(nom), e);
+  }
+  const head = await api("checklist", { size: 200, page: 1 });
+  S.scan = { head, next: Math.max(1, Math.ceil(head.count / 200)) };
+  let lots = 0;
+  await scanner(() => S.latest.size >= S.engins.length || lots++ >= 2);   // ~ 2 000 dernières check-lists pour les pastilles
+}
+
+/* ---------- Écrans ---------- */
+function liste(filtre = "") {
+  const f = norm(filtre);
+  const groupes = new Map();
+  for (const e of S.engins.filter(e => !f || norm(e.nom).includes(f)).sort((a, b) => cmpNat(a.nom, b.nom))) {
+    const g = e.secteur || "Autres engins"; if (!groupes.has(g)) groupes.set(g, []); groupes.get(g).push(e);
+  }
+  const ordre = [...groupes.keys()].sort((a, b) => ((SECTEURS.indexOf(a) + 1) || 99) - ((SECTEURS.indexOf(b) + 1) || 99) || cmpNat(a, b));
+  const html = ordre.map(g => `<div class="sect">${esc(g)}</div><div class="grid">${groupes.get(g).map(e => {
+    const c = S.latest.get(e.key), st = c && !c.resolved && c.level !== "OK" ? c.level : "";
+    return `<button class="eng${st ? " s-" + st : ""}" data-e="${esc(e.key)}"><b>${esc(e.nom)}</b><small>${st === "HS" ? "HS signalé" : st === "M" ? "Maintenance à prévoir" : esc(e.modele || "")}</small></button>`;
+  }).join("")}</div>`).join("");
+  return html || `<div class="msg"><b>Aucun engin trouvé</b>Vérifie le numéro saisi.</div>`;
+}
+function ecranListe() {
+  $("#app").innerHTML = `<input class="search" id="q" type="search" inputmode="numeric" placeholder="N° d'engin" aria-label="Rechercher un engin" autocomplete="off">
+    <p style="margin:0 0 4px;color:var(--ink-2)">Choisis l'engin à contrôler.</p><div id="liste">${liste()}</div>`;
+  $("#q").addEventListener("input", ev => { $("#liste").innerHTML = liste(ev.target.value); });
+}
+async function ecranEngin(e) {
+  history.replaceState(null, "", "?engin=" + encodeURIComponent(e.nom));
+  const tete = `<div class="panel-h"><h2>Engin ${esc(e.nom)}</h2><p>${esc([e.secteur, e.modele].filter(Boolean).join(", "))}</p></div>`;
+  if (!S.latest.has(e.key) && S.scan.next >= 1) {          // check-list plus ancienne : on continue à remonter
+    $("#app").innerHTML = `<div class="panel">${tete}<div class="panel-b"><span class="spin"></span>Recherche de la dernière check-list…</div></div>`;
+    try { await scanner(() => S.latest.has(e.key)); } catch {}
+  }
+  const c = S.latest.get(e.key);
+  let bloc;
+  if (!c) bloc = `<div class="alert ok"><h3>Aucune check-list enregistrée</h3><p>C'est la première check-list de cet engin.</p></div>`;
+  else if (c.level !== "OK" && !c.resolved) {
+    const hs = c.level === "HS";
+    bloc = `<div class="alert ${hs ? "hs" : "m"}">
+      <h3>${hs ? "Attention : engin signalé HS" : "Attention : maintenance à prévoir"}</h3>
+      <p>Dernière check-list du ${esc(longDate(c.date))}${c.equipe ? `, équipe ${esc(c.equipe)}` : ""} :</p>
+      <div class="defs">${c.defs.map(d => `<span class="def">${esc(d.lab)} : ${d.g}</span>`).join("")}</div>
+      ${c.suivi.key === "nonFaite" ? `<p><b>Maintenance non faite</b>${c.suivi.date ? " le " + esc(c.suivi.date) : ""}${c.suivi.par ? " (" + esc(c.suivi.par) + ")" : ""}.</p>` : ""}
+      <p class="consigne">${hs ? "N'utilise pas l'engin avant réparation : préviens ton chef d'équipe." : "Vérifie ce point pendant ta check-list et signale-le s'il est toujours présent."}</p>
+    </div>
+    ${c.commentaire ? `<div class="box"><b>Commentaire du cariste</b>${esc(c.commentaire)}</div>` : ""}
+    ${c.suivi.key === "nonFaite" && c.suivi.commentaire ? `<div class="box"><b>Commentaire de la maintenance</b>${esc(c.suivi.commentaire)}</div>` : ""}`;
+  } else if (c.resolved) {
+    bloc = `<div class="alert ok"><h3>Dernier défaut traité</h3><p>${esc(c.suivi.statut)}${c.suivi.date ? " le " + esc(c.suivi.date) : ""}${c.suivi.par ? " (" + esc(c.suivi.par) + ")" : ""}.</p></div>`;
+  } else {
+    bloc = `<div class="alert ok"><h3>Aucun défaut en cours</h3><p>Dernière check-list conforme : ${esc(longDate(c.date))}${c.equipe ? `, équipe ${esc(c.equipe)}` : ""}.</p></div>`;
+  }
+  $("#app").innerHTML = `<div class="panel">${tete}<div class="panel-b">${bloc}
+    <div class="actions"><a class="btn primary" href="${esc(formUrl(e.nom))}">Remplir la check-list</a><button class="btn" id="autre">Choisir un autre engin</button></div></div></div>`;
+  $("#autre").addEventListener("click", () => { history.replaceState(null, "", location.pathname); ecranListe(); });
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest(".eng"); if (!b) return;
+  const e = S.engins.find(x => x.key === b.dataset.e); if (e) ecranEngin(e);
+});
+
+/* ---------- Démarrage ---------- */
+(async () => {
+  const demande = new URLSearchParams(location.search).get("engin");
+  try {
+    await charger();
+    const e = demande && S.engins.find(x => norm(x.nom) === norm(demande));
+    if (e) ecranEngin(e); else ecranListe();
+  } catch (err) {
+    console.error(err);
+    $("#app").innerHTML = `<div class="msg"><b>Impossible de vérifier l'historique des engins</b>Tu peux quand même remplir ta check-list.
+      <div class="actions"><a class="btn primary" href="${esc(formUrl(demande || ""))}">Ouvrir le formulaire</a></div></div>`;
+  }
+})();
 </script>
 </body>
 </html>

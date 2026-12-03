@@ -226,6 +226,31 @@ dialog::backdrop{background:rgba(14,32,22,.5)}
 .saisie{margin:22px 0 10px;padding-top:16px;border-top:1px dashed var(--line);font:600 16px var(--cond);color:var(--ink-2)}
 .saisie:first-child{margin-top:0;padding-top:0;border-top:0}
 
+/* ---------- Points à traiter & suivi de maintenance ---------- */
+.defs{display:flex;flex-wrap:wrap;gap:4px}
+td > .code{display:inline-block}
+.def{display:inline-block;font-size:12.5px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.def-HS{background:var(--hs-bg);color:var(--hs)} .def-M{background:var(--m-bg);color:var(--m)}
+.btn.sm{height:32px;padding:0 13px}
+.etat-s.nf{color:var(--m);font-weight:600}
+.suivi{margin-top:14px;padding:11px 14px;border-radius:var(--r);border:1px solid var(--line);font-size:14.5px}
+.suivi b{display:block;font-size:12.5px;color:var(--ink-3);font-weight:400}
+.suivi span{display:block;margin-top:4px;color:var(--ink-2);white-space:pre-wrap}
+.suivi.s-faite,.suivi.s-ras{background:var(--ok-bg);border-color:#BFE3CB}
+.suivi.s-nonFaite{background:var(--m-bg);border-color:#F0CE8E}
+#valid{width:min(640px,96vw)}
+.opts{border:0;padding:0;margin:4px 0 6px}
+.opts legend{font-weight:600;margin-bottom:8px}
+.opt{display:flex;gap:11px;align-items:flex-start;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.opt:hover{border-color:#AEB8B2}
+.opt:has(input:checked){border-color:var(--brand);background:#F3F9F5;box-shadow:inset 3px 0 0 var(--brand)}
+.opt input{margin-top:4px;accent-color:var(--brand)}
+.opt small{display:block;color:var(--ink-3);font-size:13px}
+.fld{display:block;font-size:13.5px;color:var(--ink-2);margin:12px 0 0}
+.fld textarea,.fld input{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;font-size:15px;color:var(--ink);background:#fff}
+.v-err{color:var(--hs);font-weight:600;min-height:1.3em;margin:10px 0 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;background:var(--ink);color:#fff;padding:11px 18px;border-radius:8px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:92vw}
+
 /* ---------- Tableau de bord ---------- */
 .st-wrap{transition:opacity .2s}
 #view.is-stale .st-wrap{opacity:.45}
@@ -312,14 +337,14 @@ dialog::backdrop{background:rgba(14,32,22,.5)}
       <button class="btn-top square" data-act="next" id="btn-next" aria-label="Jour suivant">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <button class="btn-top" data-act="today" id="btn-today">Poste en cours</button>
+      <button class="btn-top" data-act="today" id="btn-today">Aujourd'hui</button>
     </div>
     <div class="sync" id="sync"></div>
     <a class="btn-top" id="btn-form" target="_blank" rel="noopener" hidden>Remplir une check-list</a>
   </header>
 
   <div id="banners"></div>
-  <section class="shifts" id="shifts" aria-label="Avancement par poste"></section>
+  <section class="shifts" id="shifts" aria-label="Avancement par équipe"></section>
   <p class="daysum" id="daysum"></p>
 
   <nav class="tabs" role="tablist" id="tabs">
@@ -354,6 +379,8 @@ dialog::backdrop{background:rgba(14,32,22,.5)}
 
 <dialog id="detail" aria-labelledby="d-title"></dialog>
 <div id="tip" role="tooltip" hidden></div>
+<dialog id="valid" aria-labelledby="v-title"></dialog>
+<div id="toast" role="status" hidden></div>
 
 <script>
 /* =====================================================================
@@ -373,8 +400,12 @@ const CONFIG = {
   // Noms des champs de la table "Check List Vérification des engins"
   CHAMPS_CHECKLIST: {
     numero: "Numéro check list", site: "Site", engin: "N° Engin", date: "Date",
-    poste: "Poste", secteur: "Secteurs", horametre: "Horamètre", commentaire: "Commentaire"
+    equipe: "Equipe", poste: "Poste", secteur: "Secteurs", horametre: "Horamètre", commentaire: "Commentaire",
+    // Suivi de la maintenance (4 champs à créer dans la table, voir README)
+    suivi: "Suivi maintenance", suiviCommentaire: "Commentaire maintenance", suiviPar: "Validé par", suiviDate: "Date suivi maintenance"
   },
+  // Choix du suivi de maintenance : texte identique aux options du champ "Suivi maintenance"
+  STATUTS: { faite: "Maintenance faite", ras: "Pas de dysfonctionnement constaté", nonFaite: "Maintenance non faite" },
   // Noms des champs de la table "Engins"
   CHAMPS_ENGINS: {
     numero: "Numero Engin", caces: "Type", modele: "Modèle", serie: "N° de série", fournisseur: "Fournisseur",
@@ -387,13 +418,11 @@ const CONFIG = {
   //                                   "checklist" = secteur saisi dans la dernière check-list (repli : table Engins)
   SOURCE_SECTEUR: "engins",
 
-  // Horaires des postes, dans l'ordre de la journée. Un poste qui passe minuit
-  // (Nuit) est rattaché à la date de sa prise de poste.
-  POSTES: [
-    { nom: "Matin",      debut: "05:00", fin: "13:00" },
-    { nom: "Après-midi", debut: "13:00", fin: "21:00" },
-    { nom: "Nuit",       debut: "21:00", fin: "05:00" }
-  ],
+  // Équipes : une check-list attendue par engin et par équipe chaque jour
+  EQUIPES: ["A", "B", "C"],
+  // Début de la journée : une check-list saisie avant cette heure (la nuit) compte pour la veille
+  HEURE_DEBUT_JOURNEE: 5,
+  JOURS_RECHERCHE_DEFAUTS: 365, // jusqu'où remonter pour retrouver la dernière check-list d'un engin
   SECTEURS: ["Assemblage", "En cyclage bouclier", "En cyclage Roue", "Logistique"], // ordre d'affichage
 
   NON_EST_ANOMALIE: false,   // true = une réponse "Non" compte comme une maintenance à prévoir
@@ -402,7 +431,8 @@ const CONFIG = {
   OBJECTIF_REALISATION: 95,  // objectif de taux de réalisation (%) affiché sur le tableau de bord
   PERIODES: [7, 30, 90],     // choix de période (jours) du tableau de bord
 
-  FORMULAIRE_URL: "",        // lien public du formulaire Baserow (optionnel)
+  FORMULAIRE_URL: "https://table.pingflow.io/form/iRl9Anuj8ppdmxdoTvfmmpBOcHb5epGm_5GfQDxm4P8", // formulaire Baserow (pré-rempli depuis la fiche engin)
+  PAGE_FORMULAIRE: "formulaire.html", // page d'entrée du formulaire (bouton « Remplir une check-list »)
   LIGNE_BASEROW_URL: "",     // ex. "https://table.pingflow.io/database/123/table/456/789/row/{id}" (optionnel)
   FILTRE_API: true           // filtre les dates côté Baserow (repli automatique si non supporté)
 };
@@ -452,39 +482,37 @@ const ICON = {
 };
 
 /* =====================================================================
-   POSTES
+   ÉQUIPES ET JOURNÉE
+   (le code garde le nom « poste » en interne : une colonne = une équipe)
    ===================================================================== */
-const toMin = h => { const [a, b] = String(h).split(":").map(Number); return a * 60 + (b || 0); };
-const POSTES = CONFIG.POSTES.map((p, i) => ({ ...p, i, start: toMin(p.debut), end: toMin(p.fin) }));
+const POSTES = CONFIG.EQUIPES.map((e, i) => ({ nom: "Équipe " + e, court: e, i }));
 
+/** Journée de travail en cours : avant HEURE_DEBUT_JOURNEE, on est encore sur la journée de la veille */
 function shiftNow(now = new Date()) {
-  const t = now.getHours() * 60 + now.getMinutes();
   let date = localISO(now);
-  for (const p of POSTES) {
-    const wraps = p.end <= p.start;
-    const inside = wraps ? (t >= p.start || t < p.end) : (t >= p.start && t < p.end);
-    if (inside) {
-      if (wraps && t < p.end) date = addDays(date, -1);   // nuit après minuit = journée de la veille
-      return { date, i: p.i };
-    }
-  }
-  return { date, i: 0 };
+  if (now.getHours() < CONFIG.HEURE_DEBUT_JOURNEE) date = addDays(date, -1);
+  return { date, i: -1 };
 }
-/** 'past' | 'current' | 'future' pour un couple (date, poste) */
-function timeState(date, i) {
-  const n = state.now;
-  if (date < n.date) return "past";
-  if (date > n.date) return "future";
-  return i < n.i ? "past" : i === n.i ? "current" : "future";
+/** 'past' | 'current' | 'future' : les trois équipes partagent l'état de la journée */
+function timeState(date) {
+  const n = state.now.date;
+  return date < n ? "past" : date > n ? "future" : "current";
 }
-function matchPoste(s) {
-  const n = norm(s).replace(/[^a-z]/g, "");
+function matchPoste(s) {                               // "A", "Équipe A"… → index de l'équipe
+  const n = norm(s).replace(/^equipe\s*/, "").trim();
   if (!n) return null;
-  let p = POSTES.find(p => norm(p.nom).replace(/[^a-z]/g, "") === n);
-  if (!p) p = POSTES.find(p => norm(p.nom).replace(/[^a-z]/g, "").slice(0, 3) === n.slice(0, 3));
+  const p = POSTES.find(p => norm(p.court) === n);
   return p ? p.i : null;
 }
-const posteNom = i => POSTES[i]?.nom ?? "Poste ?";
+const posteNom = i => POSTES[i]?.nom ?? "Équipe ?";
+const equipeTxt = c => c && c.poste != null ? "équipe " + POSTES[c.poste].court : "équipe non renseignée";
+const daysBetween = (a, b) => Math.round((isoDate(b) - isoDate(a)) / 864e5);
+function fmtSuivi(c, long = false) {
+  const t = Date.parse(c.suivi?.date || ""); if (isNaN(t)) return "";
+  const d = new Date(t);
+  return "le " + d.toLocaleDateString("fr-FR", long ? { day: "2-digit", month: "2-digit", year: "numeric" } : { day: "2-digit", month: "2-digit" })
+    + (long ? " à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "");
+}
 
 /* =====================================================================
    POINTS DE CONTRÔLE
@@ -541,9 +569,10 @@ function normalizeCheck(r) {
   return {
     id: r.id, num: txt(r[CF.numero]) || String(r.id),
     enginId: linkIds(enginRaw)[0] ?? null, enginName: (Array.isArray(enginRaw) ? txt(enginRaw[0]) : txt(enginRaw)).trim(),
-    date: parseDate(r[CF.date]), poste: matchPoste(txt(r[CF.poste])), posteRaw: txt(r[CF.poste]),
+    date: parseDate(r[CF.date]), poste: matchPoste(txt(r[CF.equipe])), posteRaw: txt(r[CF.poste]),
     secteur: txt(r[CF.secteur]), site: txt(r[CF.site]), horametre: txt(r[CF.horametre]),
-    commentaire: txt(r[CF.commentaire]), points, extras, files
+    commentaire: txt(r[CF.commentaire]), points, extras, files,
+    suivi: { statut: txt(r[CF.suivi]).trim(), commentaire: txt(r[CF.suiviCommentaire]).trim(), par: txt(r[CF.suiviPar]).trim(), date: txt(r[CF.suiviDate]).trim() }
   };
 }
 
@@ -583,8 +612,12 @@ function evaluate(c) {
     worst = Math.max(worst, sev);
     return { ...p, status, sev };
   });
-  c.level = worst === 3 ? "HS" : worst === 2 ? "M" : "OK";
+  c.level = worst === 3 ? "HS" : worst === 2 ? "M" : "OK";      // ce que la check-list a signalé
   c.nbM = nbM; c.nbHS = nbHS;
+  const s = norm(c.suivi?.statut);
+  c.suiviKey = !s ? "" : s.includes("non faite") ? "nonFaite" : s.includes("dysfonctionnement") ? "ras" : s.includes("faite") ? "faite" : "";
+  c.resolved = c.level !== "OK" && (c.suiviKey === "faite" || c.suiviKey === "ras");
+  c.etat = c.resolved ? "OK" : c.level;                           // état réel de l'engin, après suivi de maintenance
 }
 
 function buildModel(enginRows, checkRows) {
@@ -614,7 +647,7 @@ function buildModel(enginRows, checkRows) {
     }
     c.engin = e;
   }
-  const sortKey = c => `${c.date}|${c.poste ?? 9}|${String(c.id).padStart(10, "0")}`;
+  const sortKey = c => `${c.date}|${String(c.id).padStart(10, "0")}`;   // dans une journée : ordre de saisie
   const valid = checks.filter(c => c.engin).sort((a, b) => sortKey(a) < sortKey(b) ? -1 : 1);
   const byCell = new Map(), byEngin = new Map();
   for (const c of valid) {
@@ -641,7 +674,8 @@ const cellChecks = (e, d, i) => state.model.byCell.get(`${e.key}|${d}|${i}`) || 
 function lastKnown(e, d) {
   const list = state.model.byEngin.get(e.key) || [];
   for (let k = list.length - 1; k >= 0; k--) if (list[k].date <= d) return list[k];
-  return null;
+  const c = d >= state.now.date ? state.latest?.get(e.key) : null;   // relevé plus ancien que la période chargée
+  return c && c.date <= d ? c : null;
 }
 
 /* =====================================================================
@@ -707,6 +741,32 @@ async function scanFromEnd(from, head = null) {
   }
   return out;
 }
+/** Parcourt la table depuis les lignes les plus récentes jusqu'à trouver une check-list pour chaque engin suivi.
+    Les engins sans check-list récente (ex. engin HS à l'arrêt) obligent à remonter plus loin : ce parcours
+    profond n'est refait que toutes les 30 minutes, entre-temps on réutilise son résultat. */
+async function fetchLatestRows(enginRows) {
+  const ref = buildModel(enginRows, []);
+  const idToKey = new Map(), nameToKey = new Map(), want = new Set();
+  for (const e of ref.engins) { want.add(e.key); if (e.rowId != null) idToKey.set(e.rowId, e.key); nameToKey.set(norm(e.nom), e.key); }
+  const size = 200, deep = !cache.deepAt || Date.now() - cache.deepAt > 30 * 60e3;
+  const maxPages = deep ? 1000 : 15, cutoff = addDays(state.now.date, -CONFIG.JOURS_RECHERCHE_DEFAUTS);
+  const head = await api(CONFIG.TABLE_CHECKLIST, { size, page: 1 });
+  const last = Math.max(1, Math.ceil(head.count / size)), out = new Map();
+  for (let p = last, n = 0; p >= 1 && want.size && n < maxPages; p--, n++) {
+    const d = p === 1 ? head : await api(CONFIG.TABLE_CHECKLIST, { size, page: p });
+    for (const r of d.results) {
+      out.set(r.id, r);
+      const v = r[CF.engin], name = Array.isArray(v) ? txt(v[0]) : txt(v);
+      const k = idToKey.get(linkIds(v)[0]) || nameToKey.get(norm(name));
+      if (k) want.delete(k);
+    }
+    const dates = d.results.map(r => parseDate(r[CF.date])).filter(Boolean);
+    if (dates.length && dates.every(x => x < cutoff)) break;
+  }
+  if (deep) { cache.deepAt = Date.now(); cache.deepRows = [...out.values()]; }
+  else for (const r of cache.deepRows || []) if (!out.has(r.id)) out.set(r.id, r);
+  return [...out.values()];
+}
 function describeError(e) {
   if (e.network && window.origin === "null") return `La page est isolée par l'iframe Baserow et ne peut pas lire les données. Dans l'élément IFrame, coche « Autoriser l'iframe à accéder aux données de même origine », puis recharge.`;
   if (e.network) return `Impossible de joindre le Worker (${CONFIG.API_BASE}). Vérifie l'URL dans CONFIG.API_BASE et que cette page est bien dans ALLOWED_ORIGINS.`;
@@ -725,7 +785,7 @@ const now0 = shiftNow();
 const state = {
   now: now0,
   date: parseDate(qs.get("date")) || now0.date,
-  poste: now0.i,
+  poste: 0,                                   // équipe mise en avant (colonne surlignée)
   tab: ["jour", "semaine", "points", "stats"].includes(qs.get("onglet")) ? qs.get("onglet") : "jour",
   periode: CONFIG.PERIODES.includes(Number(qs.get("periode"))) ? Number(qs.get("periode")) : (CONFIG.PERIODES[1] || CONFIG.PERIODES[0]), tbl: {},
   secteur: qs.get("secteur") || "Tous",
@@ -733,7 +793,7 @@ const state = {
   model: null, range: null, loading: false, error: null, updatedAt: null, detail: null
 };
 if (state.date !== now0.date) state.poste = 0;
-const cache = { engins: null, enginsAt: 0 };
+const cache = { engins: null, enginsAt: 0, deepAt: 0, deepRows: [] };
 let loadSeq = 0;
 
 async function loadData({ silent = false } = {}) {
@@ -742,23 +802,23 @@ async function loadData({ silent = false } = {}) {
   state.loading = true;
   if (!silent) render(); else renderSync();
   try {
-    let enginRows, checkRows;
+    let enginRows, checkRows, latestRows;
     const inRange = r => { const d = parseDate(r[CF.date]); return d && d >= from && d <= to; };
     if (DEMO) {
       const d = demoStore();
       await sleep(120);
-      enginRows = d.engins; checkRows = d.rows.filter(inRange);
+      enginRows = d.engins; checkRows = d.rows.filter(inRange); latestRows = d.rows;
     } else {
       const needEngins = CONFIG.TABLE_ENGINS && (!cache.engins || Date.now() - cache.enginsAt > 30 * 60e3);
-      const [er, cr] = await Promise.all([
-        needEngins ? fetchAll(CONFIG.TABLE_ENGINS) : Promise.resolve(cache.engins || []),
-        fetchChecks(from, to)
-      ]);
+      const er = needEngins ? await fetchAll(CONFIG.TABLE_ENGINS) : (cache.engins || []);
       if (needEngins) { cache.engins = er; cache.enginsAt = Date.now(); }
-      enginRows = er; checkRows = cr.filter(inRange);
+      const [cr, lr] = await Promise.all([fetchChecks(from, to), fetchLatestRows(er)]);
+      enginRows = er; checkRows = cr.filter(inRange); latestRows = lr;
     }
     if (tok !== loadSeq) return;
     state.model = buildModel(enginRows, checkRows);
+    state.latestModel = buildModel(enginRows, latestRows);
+    state.latest = new Map([...state.latestModel.byEngin].map(([k, list]) => [k, list[list.length - 1]]));
     state.range = { from, to };
     state.error = null;
     state.updatedAt = new Date();
@@ -789,14 +849,14 @@ function filtered(list) {
   const q = norm(state.q);
   return list.filter(e => {
     if (q && !norm(e.nom).includes(q)) return false;
-    if (state.filtre === "HS" || state.filtre === "M") { const lk = lastKnown(e, state.date); if (!lk || lk.level !== state.filtre) return false; }
+    if (state.filtre === "HS" || state.filtre === "M") { const lk = lastKnown(e, state.date); if (!lk || lk.etat !== state.filtre) return false; }
     if (state.filtre === "manquante" && !isMissing(e)) return false;
     return true;
   });
 }
 function sorted(list) {
   const bySect = (a, b) => secteurOrder(a.secteur) - secteurOrder(b.secteur) || cmpNat(a.secteur, b.secteur);
-  const lvl = e => { const lk = lastKnown(e, state.date); return lk ? ({ HS: 3, M: 2, OK: 0 })[lk.level] : 1; };
+  const lvl = e => { const lk = lastKnown(e, state.date); return lk ? ({ HS: 3, M: 2, OK: 0 })[lk.etat] : 1; };
   const out = [...list];
   if (state.tri === "engin") out.sort((a, b) => cmpNat(a.nom, b.nom));
   else if (state.tri === "etat") out.sort((a, b) => lvl(b) - lvl(a) || bySect(a, b) || cmpNat(a.nom, b.nom));
@@ -813,18 +873,20 @@ function dayStats(list, d) {
     return { p, st, done, total, miss: st === "past" ? total - done : 0, todo: st === "current" ? total - done : 0 };
   });
   let hs = 0, m = 0;
-  for (const e of list) { const lk = lastKnown(e, d); if (lk?.level === "HS") hs++; else if (lk?.level === "M") m++; }
+  for (const e of list) { const lk = lastKnown(e, d); if (lk?.etat === "HS") hs++; else if (lk?.etat === "M") m++; }
   const expected = per.filter(x => x.st !== "future").reduce((s, x) => s + x.total, 0);
   const done = per.filter(x => x.st !== "future").reduce((s, x) => s + x.done, 0);
   const miss = per.reduce((s, x) => s + x.miss, 0);
   return { per, hs, m, expected, done, miss };
 }
-function anomalyItems(list) {
+/** Engins dont la dernière check-list (même ancienne) signale M ou HS, sans maintenance soldée */
+function openItems(list) {
   const items = [];
-  const push = (e, c) => { for (const p of c.pts) if (p.sev >= 2) items.push({ e, c, p }); };
-  if (state.scope === "actuel") { for (const e of list) { const lk = lastKnown(e, state.date); if (lk) push(e, lk); } }
-  else for (const e of list) for (const c of state.model.byEngin.get(e.key) || []) if (c.date <= state.date) push(e, c);
-  return items;
+  for (const e of list) {
+    const c = state.latest?.get(e.key) || lastKnown(e, state.now.date);
+    if (c && c.level !== "OK" && !c.resolved) items.push({ e, c });
+  }
+  return items.sort((a, b) => (b.c.level === "HS") - (a.c.level === "HS") || (a.c.date < b.c.date ? -1 : a.c.date > b.c.date ? 1 : 0) || cmpNat(a.e.nom, b.e.nom));
 }
 const rateClass = r => r >= CONFIG.OBJECTIF_REALISATION / 100 ? "good" : r >= 0.8 ? "mid" : "bad";
 
@@ -835,11 +897,11 @@ function render() {
   $("#date").value = state.date;
   $("#date").max = addDays(state.now.date, 1);
   $("#btn-next").disabled = state.date >= addDays(state.now.date, 1);
-  $("#btn-today").disabled = state.date === state.now.date && state.poste === state.now.i;
+  $("#btn-today").disabled = state.date === state.now.date;
   $("#filtre").value = state.filtre; $("#tri").value = state.tri;
   if ($("#q").value !== state.q) $("#q").value = state.q;
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === state.tab)));
-  if (CONFIG.FORMULAIRE_URL) { const a = $("#btn-form"); a.hidden = false; a.href = CONFIG.FORMULAIRE_URL; }
+  if (CONFIG.PAGE_FORMULAIRE) { const a = $("#btn-form"); a.hidden = false; a.href = CONFIG.PAGE_FORMULAIRE; }
   renderSync(); renderBanners();
   const isStats = state.tab === "stats";
   $("#shifts").hidden = $("#daysum").hidden = isStats;
@@ -859,9 +921,9 @@ function render() {
   }
   const list = baseList();
   renderShifts(list); renderChips();
-  const n = anomalyItems(filtered(list)).length;
+  const open = openItems(list), n = open.length;
   const cnt = $("#pts-count");
-  const hasHS = anomalyItems(list).some(x => x.p.sev === 3);
+  const hasHS = open.some(x => x.c.level === "HS");
   cnt.hidden = !n; cnt.textContent = n; cnt.className = "count" + (hasHS ? "" : " m");
   $("#filtre").options[1].disabled = state.tab === "points";
   const view = $("#view");
@@ -881,7 +943,7 @@ function renderSync() {
 }
 function renderBanners() {
   let h = "";
-  if (DEMO) h += `<div class="banner demo"><b>Mode démonstration</b><span>Check-lists fictives générées sur ton parc réel (export Engins du 09/11) + les 6 lignes réelles du 01/10/2026. Renseigne <code>CONFIG.API_BASE</code> pour lire la table Baserow.</span></div>`;
+  if (DEMO) h += `<div class="banner demo"><b>Mode démonstration</b><span>Check-lists fictives (équipes A, B, C) générées sur ton parc réel, avec quelques suivis de maintenance. Les validations faites ici ne sont pas enregistrées. Renseigne <code>CONFIG.API_BASE</code> pour lire la table Baserow.</span></div>`;
   if (state.error) h += `<div class="banner error">${ICON.warn}<span>${esc(state.error)}</span><button data-act="refresh">Réessayer</button></div>`;
   $("#banners").innerHTML = h;
 }
@@ -896,11 +958,11 @@ function renderShifts(list) {
     if (x.st === "current") bar += `<i class="b-todo" style="width:${pct(x.todo)}"></i>`;
     let stTxt;
     if (x.st === "future") stTxt = "À venir";
-    else if (x.st === "current") stTxt = x.todo ? `En cours : <b>${plural(x.todo, "check-list restante", "check-lists restantes")}</b>` : "En cours : toutes les check-lists sont faites";
-    else stTxt = x.miss ? `Terminé : <b>${plural(x.miss, "check-list non faite", "check-lists non faites")}</b>` : (x.total ? "Terminé : toutes les check-lists sont faites" : "Terminé");
+    else if (x.st === "current") stTxt = x.todo ? `Aujourd'hui : <b>${plural(x.todo, "check-list restante", "check-lists restantes")}</b>` : "Aujourd'hui : toutes les check-lists sont faites";
+    else stTxt = x.miss ? `Journée terminée : <b>${plural(x.miss, "check-list non faite", "check-lists non faites")}</b>` : (x.total ? "Journée terminée : toutes les check-lists sont faites" : "Journée terminée");
     return `<button class="shift${sel ? " is-sel" : ""}" data-act="poste" data-i="${x.p.i}" aria-pressed="${sel}">
-      <span class="shift-name">${esc(x.p.nom)}${x.st === "current" ? '<span class="live" title="Poste en cours"></span>' : ""}</span>
-      <span class="shift-hours">${esc(x.p.debut)} – ${esc(x.p.fin)}</span>
+      <span class="shift-name">${esc(x.p.nom)}</span>
+      <span class="shift-hours">${plural(x.total, "engin à contrôler", "engins à contrôler")}</span>
       <span class="shift-count num">${x.done}<small>/${x.total}</small></span>
       <span class="bar" aria-hidden="true">${bar}</span>
       <span class="shift-state">${stTxt}</span>
@@ -918,7 +980,7 @@ function renderShifts(list) {
   if (!s.expected) sum.innerHTML = `Journée du ${esc(fmtLong(state.date))} : à venir.`;
   else sum.innerHTML = `Journée du ${esc(fmtLong(state.date))} : <b>${s.done}</b> ${s.done > 1 ? "check-lists faites" : "check-list faite"} sur ${s.expected} ${s.expected > 1 ? "attendues" : "attendue"}`
     + ` (<span class="rate ${rateClass(s.done / s.expected)}">${Math.round(s.done / s.expected * 100)} %</span>)`
-    + (s.miss ? `, dont <b>${s.miss}</b> ${s.miss > 1 ? "non faites" : "non faite"} sur les postes terminés.` : ".");
+    + (s.miss ? `, dont <b>${s.miss}</b> ${s.miss > 1 ? "non faites" : "non faite"}.` : ".");
   const ex = state.model.exclus;
   if (ex.length) sum.innerHTML += ` <span title="${esc(ex.map(e => `${e.nom} : ${e.localisation}`).join("\n"))}">${ex.length > 1 ? `${ex.length} engins hors site ne sont pas suivis` : "1 engin hors site n'est pas suivi"} (${esc(ex.map(e => e.nom).join(", "))}).</span>`;
 }
@@ -950,10 +1012,12 @@ function cellHtml(e, d, i) {
   return `<td${cls}><span class="pill p-avenir">${ICON.dash}<span class="lbl">À venir</span></span></td>`;
 }
 function etatHtml(lk, d) {
-  if (!lk) return `<div class="etat"><span class="code e-NA">?</span><span class="etat-t">Aucun relevé<span class="etat-s">sur ${CONFIG.JOURS_HISTORIQUE} jours</span></span></div>`;
-  const when = lk.date === d ? `Relevé ${posteNom(lk.poste)}` : `Relevé du ${fmtShort(lk.date)}, ${posteNom(lk.poste)}`;
+  if (!lk) return `<div class="etat"><span class="code e-NA">?</span><span class="etat-t">Aucun relevé</span></div>`;
+  if (lk.resolved) return `<div class="etat"><span class="code e-OK">OK</span><span class="etat-t">Apte<span class="etat-s">${esc(lk.suivi.statut)} ${esc(fmtSuivi(lk))}</span></span></div>`;
+  const when = lk.date === d ? `Relevé ${equipeTxt(lk)}` : `Relevé du ${fmtShort(lk.date)}, ${equipeTxt(lk)}`;
   const det = lk.level === "HS" ? ` (${plural(lk.nbHS, "point HS", "points HS")})` : lk.level === "M" ? ` (${plural(lk.nbM, "point", "points")})` : "";
-  return `<div class="etat"><span class="code e-${lk.level}">${lk.level}</span><span class="etat-t">${LEVEL_TXT[lk.level]}<span class="etat-s">${esc(when)}${det}</span></span></div>`;
+  const nf = lk.suiviKey === "nonFaite" ? `<span class="etat-s nf">Maintenance non faite ${esc(fmtSuivi(lk))}</span>` : "";
+  return `<div class="etat"><span class="code e-${lk.level}">${lk.level}</span><span class="etat-t">${LEVEL_TXT[lk.level]}<span class="etat-s">${esc(when)}${det}</span>${nf}</span></div>`;
 }
 function enginCell(e) {
   const t = e.horsRef ? `<span class="type out" title="Engin présent dans les check-lists mais absent de la table Engins">Hors table Engins</span>`
@@ -973,7 +1037,7 @@ function viewDay(list) {
       const g = rows.filter(x => x.secteur === last);
       const st = timeState(d, state.poste);
       const done = g.filter(x => cellChecks(x, d, state.poste).length).length;
-      const info = st === "future" ? `${plural(g.length, "engin", "engins")}` : `${done} sur ${g.length} faites au poste ${esc(posteNom(state.poste))}`;
+      const info = st === "future" ? `${plural(g.length, "engin", "engins")}` : `${done} sur ${g.length} faites par l'équipe ${esc(POSTES[state.poste].court)}`;
       body += `<tr class="grp"><td colspan="${POSTES.length + 4}"><b>${esc(last || "Sans secteur")}</b>${info}</td></tr>`;
     }
     const lk = lastKnown(e, d);
@@ -994,7 +1058,7 @@ function squareHtml(e, d, i, extraCls = "") {
   let cls, lab;
   if (list.length) { cls = "s-" + list[0].level; lab = "fait, " + LEVEL_TXT[list[0].level].toLowerCase(); }
   else if (st === "past") { cls = "s-miss"; lab = "non fait"; }
-  else if (st === "current") { cls = "s-todo"; lab = "à faire (poste en cours)"; }
+  else if (st === "current") { cls = "s-todo"; lab = "à faire (aujourd'hui)"; }
   else { cls = "s-fut"; lab = "à venir"; }
   const title = `${fmtWeekday(d)} ${fmtShort(d)}, ${posteNom(i)} : ${lab}`;
   if (cls === "s-fut") return `<span class="sq ${cls}" title="${esc(title)}"></span>`;
@@ -1033,25 +1097,31 @@ function viewWeek(list) {
     </table></div>`;
 }
 
-/* ----- Points à traiter ----- */
+/* ----- Points à traiter : engins en maintenance ou HS ----- */
 function viewPoints(list) {
-  let items = anomalyItems(filtered(list));
-  if (state.filtre === "HS") items = items.filter(x => x.p.sev === 3);
-  if (state.filtre === "M") items = items.filter(x => x.p.sev === 2);
-  items.sort((a, b) => b.p.sev - a.p.sev || (a.c.date < b.c.date ? 1 : a.c.date > b.c.date ? -1 : 0) || (b.c.poste ?? 0) - (a.c.poste ?? 0) || cmpNat(a.e.nom, b.e.nom));
-  const seg = `<div class="seg" role="group" aria-label="Période">
-    <button data-act="scope" data-s="actuel" aria-pressed="${state.scope === "actuel"}">État actuel (dernier relevé par engin)</button>
-    <button data-act="scope" data-s="histo" aria-pressed="${state.scope === "histo"}">Tous les relevés sur ${CONFIG.JOURS_HISTORIQUE} jours</button></div>`;
-  if (!items.length) return seg + emptyBox("Aucun point HS ou en maintenance", state.scope === "actuel" ? "Le dernier relevé de chaque engin affiché est conforme." : "Aucune anomalie relevée sur la période.");
-  const body = items.map(({ e, c, p }) => `<tr class="click" data-act="open" data-e="${esc(e.key)}" data-d="${c.date}" data-p="${c.poste ?? ""}" data-id="${c.id}">
-      <td><span class="ans a-${p.status}">${p.status === "HS" ? "HS" : p.status === "NON" ? "Non" : "M"}</span></td>
-      <td><b>${esc(p.label)}</b></td>
-      <td><span class="engin num" style="font-size:17px">${esc(e.nom)}</span></td>
-      <td class="sect">${esc(e.secteur || "—")}</td>
-      <td class="sect">${esc(fmtWeekday(c.date))} ${fmtShort(c.date)}, ${esc(posteNom(c.poste))}</td>
-      <td class="com">${esc(c.commentaire || "—")}</td></tr>`).join("");
-  return seg + `<div class="card"><table>
-    <thead><tr><th>Statut</th><th>Point de contrôle</th><th>N° engin</th><th>Secteur</th><th>Relevé</th><th>Commentaire</th></tr></thead>
+  let items = openItems(filtered(list));
+  if (state.filtre === "HS" || state.filtre === "M") items = items.filter(x => x.c.level === state.filtre);
+  const nHS = items.filter(x => x.c.level === "HS").length;
+  const intro = `<p class="st-scope">${items.length ? `<b>${plural(items.length, "engin", "engins")}</b> en maintenance ou HS à ce jour${nHS ? `, dont <b>${nHS} HS</b>` : ""}. ` : ""}`
+    + `Un engin reste dans la liste tant que sa dernière check-list signale un défaut et que la maintenance n'est pas validée « faite » ou « pas de dysfonctionnement constaté ».</p>`;
+  if (!items.length) return intro + emptyBox("Aucun engin en maintenance ou HS", "La dernière check-list de chaque engin affiché est conforme, ou sa maintenance a été validée.");
+  const body = items.map(({ e, c }) => {
+    const age = daysBetween(c.date, state.now.date);
+    const defs = c.pts.filter(p => p.sev >= 2).map(p => `<span class="def def-${p.sev === 3 ? "HS" : "M"}">${esc(p.label)}</span>`).join("");
+    const suivi = c.suiviKey === "nonFaite"
+      ? `<span class="ans a-M">Maintenance non faite</span><span class="etat-s">${esc(fmtSuivi(c))}${c.suivi.par ? ", " + esc(c.suivi.par) : ""}</span>`
+      : `<span class="ans a-NA">À traiter</span>`;
+    return `<tr class="click" data-act="open" data-e="${esc(e.key)}" data-d="${c.date}" data-p="${c.poste ?? ""}" data-id="${c.id}">
+      <td><span class="code e-${c.level}">${c.level}</span></td>
+      <td><div class="engin num" style="font-size:18px">${esc(e.nom)}</div><span class="type">${esc(e.secteur || "Sans secteur")}</span></td>
+      <td class="sect" style="white-space:nowrap">${esc(fmtWeekday(c.date))} ${fmtDate(c.date)}<span class="etat-s">${esc(equipeTxt(c))}, ${age <= 0 ? "aujourd'hui" : age === 1 ? "hier" : "il y a " + age + " jours"}</span></td>
+      <td><div class="defs">${defs}</div></td>
+      <td class="com">${esc(c.commentaire || "—")}</td>
+      <td style="white-space:nowrap">${suivi}</td>
+      <td class="r"><button class="btn primary sm" data-act="valider" data-e="${esc(e.key)}" data-id="${c.id}">Valider</button></td></tr>`;
+  }).join("");
+  return intro + `<div class="card"><table>
+    <thead><tr><th>État</th><th>N° engin</th><th>Dernière check-list</th><th>Points en défaut</th><th>Commentaire du cariste</th><th>Suivi</th><th class="r"><span hidden>Action</span></th></tr></thead>
     <tbody>${body}</tbody></table></div>`;
 }
 const emptyBox = (t, s) => `<div class="card empty"><b>${esc(t)}</b>${esc(s)}</div>`;
@@ -1072,9 +1142,10 @@ function openDetail(key, date, poste, id) {
 function formUrl(e, d, i) {
   if (!CONFIG.FORMULAIRE_URL) return "";
   const u = new URL(CONFIG.FORMULAIRE_URL);
+  if (CONFIG.SITE) u.searchParams.set("prefill_" + CF.site, CONFIG.SITE);
   u.searchParams.set("prefill_" + CF.engin, e.nom);
-  u.searchParams.set("prefill_" + CF.poste, posteNom(i));
-  u.searchParams.set("prefill_" + CF.date, d);
+  if (POSTES[i]) u.searchParams.set("prefill_" + CF.equipe, POSTES[i].court);
+  u.searchParams.set("prefill_" + CF.date, fmtDate(d));               // JJ/MM/AAAA
   return u.toString();
 }
 function renderDetail() {
@@ -1092,13 +1163,14 @@ function renderDetail() {
   }).join("");
 
   let list = cellChecks(e, date, poste);
-  if (id) { const sel = state.model.byEngin.get(key)?.find(c => c.id === id); if (sel && !list.includes(sel)) list = [sel]; }
+  if (id) { const sel = findCheck(key, id); if (sel && !list.includes(sel)) list = [sel]; }
+  const horsPeriode = list.length === 1 && !state.model.checks.includes(list[0]);   // relevé plus ancien que les 7 jours chargés
   let body;
   if (!list.length) {
-    const st = timeState(date, poste);
-    const msg = st === "past" ? ["Check-list non faite", `Aucune check-list n'a été saisie pour le poste ${posteNom(poste)} du ${fmtDate(date)}.`]
-      : st === "current" ? ["Check-list à faire", `Le poste ${posteNom(poste)} est en cours et la check-list n'est pas encore saisie.`]
-      : ["Poste à venir", `Le poste ${posteNom(poste)} du ${fmtDate(date)} n'a pas commencé.`];
+    const st = timeState(date, poste), eq = POSTES[poste]?.court || "?";
+    const msg = st === "past" ? ["Check-list non faite", `L'équipe ${eq} n'a saisi aucune check-list pour cet engin le ${fmtDate(date)}.`]
+      : st === "current" ? ["Check-list à faire", `L'équipe ${eq} n'a pas encore saisi de check-list pour cet engin aujourd'hui.`]
+      : ["À venir", `La journée du ${fmtDate(date)} n'a pas commencé.`];
     const f = st !== "future" ? formUrl(e, date, poste) : "";
     body = `<div class="card empty"><b>${esc(msg[0])}</b>${esc(msg[1])}${f ? `<div class="d-actions" style="justify-content:center"><a class="btn primary" href="${esc(f)}" target="_blank" rel="noopener">Remplir la check-list</a></div>` : ""}</div>`;
   } else {
@@ -1112,23 +1184,25 @@ function renderDetail() {
         <div class="d-meta">
           <span>${esc(e.secteur || "Sans secteur")}</span>
           ${[e.caces, e.modele && "Modèle " + e.modele, e.serie && "N° de série " + e.serie, e.fournisseur, e.energie].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("")}
-          <span>${lk ? `État au ${fmtShort(state.date)} : <b>${LEVEL_TXT[lk.level]}</b>` : "Aucun relevé récent"}</span>
+          <span>${lk ? `État au ${fmtShort(state.date)} : <b>${LEVEL_TXT[lk.etat]}</b>` : "Aucun relevé"}</span>
         </div>
       </div>
       <button class="d-close" data-act="close" aria-label="Fermer">×</button>
     </div>
     <div class="d-body">
-      <div class="hist" aria-label="Historique ${CONFIG.JOURS_HISTORIQUE} jours">${hist}</div>
-      <div class="ptabs" role="group" aria-label="Poste du ${fmtDate(date)}">${ptabs}</div>
+      ${horsPeriode ? `<p class="st-scope">Check-list du ${esc(fmtLong(list[0].date))} ${list[0].date.slice(0, 4)}, en dehors des ${CONFIG.JOURS_HISTORIQUE} jours affichés.</p>`
+        : `<div class="hist" aria-label="Historique ${CONFIG.JOURS_HISTORIQUE} jours">${hist}</div>
+      <div class="ptabs" role="group" aria-label="Équipes du ${fmtDate(date)}">${ptabs}</div>`}
       ${body}
     </div>`;
 }
 function checkHtml(c, k, n) {
-  const alert = c.level === "HS" ? `<div class="alert hs">${ICON.warn}Arrêt immédiat de l'engin : prévenir le responsable.</div>`
+  const alert = c.resolved ? `<div class="alert ok">${ICON.check}Défaut traité : ${esc(c.suivi.statut.toLowerCase())} ${esc(fmtSuivi(c))}.</div>`
+    : c.level === "HS" ? `<div class="alert hs">${ICON.warn}Arrêt immédiat de l'engin : prévenir le responsable.</div>`
     : c.level === "M" ? `<div class="alert m">${ICON.warn}Maintenance à prévoir sur ${plural(c.nbM, "point", "points")}.</div>`
     : `<div class="alert ok">${ICON.check}Tous les points sont conformes.</div>`;
   const meta = [
-    ["N° check-list", c.num], ["Date", fmtDate(c.date)], ["Poste", c.poste != null ? posteNom(c.poste) : c.posteRaw || "—"],
+    ["N° check-list", c.num], ["Date", fmtDate(c.date)], ["Équipe", c.poste != null ? posteNom(c.poste) : "Non renseignée"], ...(c.posteRaw ? [["Poste", c.posteRaw]] : []),
     ["Secteur", c.secteur || "—"], ["Horamètre", c.horametre ? fmtNum(c.horametre) + " h" : "—"], ...c.extras.map(x => [x.k, x.v])
   ].map(([t, v]) => `<div><dt>${esc(t)}</dt><dd>${esc(v)}</dd></div>`).join("");
   const ansTxt = p => p.status === "NA" ? "Non concerné" : p.status === "NR" ? "Non renseigné" : p.raw;
@@ -1141,10 +1215,88 @@ function checkHtml(c, k, n) {
     ${alert}
     <dl class="meta">${meta}</dl>
     <div class="card"><table class="pts"><tbody>${pts || `<tr><td colspan="3">Aucun point de contrôle trouvé.</td></tr>`}</tbody></table></div>
-    ${c.commentaire ? `<div class="comment"><b>Commentaire</b>${esc(c.commentaire)}</div>` : ""}
+    ${c.commentaire ? `<div class="comment"><b>Commentaire du cariste</b>${esc(c.commentaire)}</div>` : ""}
+    ${c.suivi.statut ? `<div class="suivi s-${c.suiviKey || "x"}"><b>Suivi de maintenance</b>${esc(c.suivi.statut)} ${esc(fmtSuivi(c, true))}${c.suivi.par ? ` par ${esc(c.suivi.par)}` : ""}${c.suivi.commentaire ? `<span>${esc(c.suivi.commentaire)}</span>` : ""}</div>` : ""}
+    ${c.level !== "OK" ? `<div class="d-actions"><button class="btn primary" data-act="valider" data-e="${esc(c.engin.key)}" data-id="${c.id}">${c.suivi.statut ? "Modifier le suivi de maintenance" : "Valider la maintenance"}</button></div>` : ""}
     ${photos.length ? `<div class="photos">${photos.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener"><img src="${esc(f.thumbnails?.card_cover?.url || f.thumbnails?.small?.url || f.url)}" alt="${esc(f.visible_name || "Photo")}"></a>`).join("")}</div>` : ""}
     ${link ? `<div class="d-actions"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Ouvrir la ligne dans Baserow</a></div>` : ""}`;
 }
+
+/* =====================================================================
+   SUIVI DE MAINTENANCE (écrit dans la ligne de la check-list)
+   ===================================================================== */
+const ST = CONFIG.STATUTS;
+function findCheck(key, id) {
+  id = Number(id);
+  return state.model?.byEngin.get(key)?.find(c => c.id === id) || state.latestModel?.byEngin.get(key)?.find(c => c.id === id) || null;
+}
+function openValid(key, id) {
+  const e = state.model.byKey.get(key) || state.latestModel?.byKey.get(key), c = findCheck(key, id);
+  if (!e || !c) return;
+  let nom = ""; try { nom = localStorage.getItem("ck-valide-par") || ""; } catch {}
+  const defs = c.pts.filter(p => p.sev >= 2).map(p => `<span class="def def-${p.sev === 3 ? "HS" : "M"}">${esc(p.label)}</span>`).join("");
+  const opt = (k, aide) => `<label class="opt"><input type="radio" name="statut" value="${esc(ST[k])}"${c.suivi.statut === ST[k] ? " checked" : ""}><span><b>${esc(ST[k])}</b><small>${esc(aide)}</small></span></label>`;
+  $("#valid").innerHTML = `<form id="vform" novalidate>
+    <div class="d-head"><div><h2 class="d-title num" id="v-title">Engin ${esc(e.nom)}</h2>
+      <div class="d-meta"><span>Suivi de maintenance</span><span>Check-list du ${fmtDate(c.date)}, ${esc(equipeTxt(c))}</span></div></div>
+      <button type="button" class="d-close" data-act="vclose" aria-label="Fermer">×</button></div>
+    <div class="d-body">
+      <div class="defs" style="margin-bottom:10px">${defs}</div>
+      ${c.commentaire ? `<div class="comment" style="margin:0 0 14px"><b>Commentaire du cariste</b>${esc(c.commentaire)}</div>` : ""}
+      <fieldset class="opts"><legend>Ce qui a été fait</legend>
+        ${opt("faite", "Le défaut a été réparé : l'engin repasse apte et sort de la liste.")}
+        ${opt("ras", "Contrôle fait, aucun défaut trouvé : l'engin repasse apte et sort de la liste.")}
+        ${opt("nonFaite", "La maintenance n'est pas encore faite : l'engin reste dans la liste.")}
+      </fieldset>
+      <label class="fld">Commentaire (facultatif)<textarea name="commentaire" rows="3" maxlength="1000">${esc(c.suivi.commentaire)}</textarea></label>
+      <label class="fld">Ton nom<input name="par" maxlength="80" value="${esc(nom)}" autocomplete="name"></label>
+      <p class="v-err" id="v-err" role="alert"></p>
+      <div class="d-actions"><button type="submit" class="btn primary" id="v-ok">Enregistrer le suivi</button><button type="button" class="btn" data-act="vclose">Annuler</button></div>
+    </div></form>`;
+  state.valid = { key, id: c.id, nom: e.nom };
+  if (!$("#valid").open) $("#valid").showModal();
+}
+async function saveSuivi(id, data) {
+  if (DEMO) {
+    await sleep(300);
+    const r = demoStore().rows.find(x => x.id === id);
+    if (!r) throw new Error("Check-list introuvable.");
+    Object.assign(r, { [CF.suivi]: { id: 1, value: data.statut }, [CF.suiviCommentaire]: data.commentaire, [CF.suiviPar]: data.par, [CF.suiviDate]: new Date().toISOString() });
+    return;
+  }
+  let res;
+  try {
+    res = await fetch(CONFIG.API_BASE.replace(/\/+$/, "") + "/maintenance/" + id, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+    });
+  } catch { throw new Error("Impossible de joindre le Worker : vérifie la connexion, puis réessaie."); }
+  if (!res.ok) {
+    let j = {}; try { j = await res.json(); } catch {}
+    throw new Error(`Enregistrement refusé (${res.status}). ${j.error || ""} ${j.detail ? "Détail : " + String(j.detail).slice(0, 220) : ""}`.trim());
+  }
+}
+$("#valid").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const f = ev.target, err = $("#v-err"), btn = $("#v-ok");
+  const statut = f.elements.statut.value, par = f.elements.par.value.trim(), commentaire = f.elements.commentaire.value.trim();
+  if (!statut) { err.textContent = "Choisis ce qui a été fait."; return; }
+  if (!par) { err.textContent = "Indique ton nom."; f.elements.par.focus(); return; }
+  err.textContent = ""; btn.disabled = true; btn.textContent = "Enregistrement…";
+  try {
+    await saveSuivi(state.valid.id, { statut, commentaire, par });
+    try { localStorage.setItem("ck-valide-par", par); } catch {}
+    $("#valid").close();
+    toast(`Suivi enregistré pour l'engin ${state.valid.nom} : ${statut.toLowerCase()}.`);
+    cache.deepAt = 0;
+    await loadData({ silent: true });
+  } catch (e) {
+    err.textContent = e.message || "Enregistrement impossible.";
+    btn.disabled = false; btn.textContent = "Enregistrer le suivi";
+  }
+});
+$("#valid").addEventListener("click", ev => { if (ev.target === ev.currentTarget) ev.currentTarget.close(); });
+let _toastT;
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(_toastT); _toastT = setTimeout(() => { t.hidden = true; }, 5000); }
 
 /* =====================================================================
    TABLEAU DE BORD
@@ -1196,7 +1348,7 @@ function computeStats(sm) {
   days.forEach((d, k) => {
     const wd = (isoDate(d).getDay() + 6) % 7;
     for (const p of POSTES) {
-      if (timeState(d, p.i) !== "past") continue;           // postes terminés uniquement
+      if (timeState(d, p.i) !== "past") continue;           // journées terminées uniquement (aujourd'hui exclu)
       for (const e of engins) {
         const ok = sm.byCell.has(`${e.key}|${d}|${p.i}`) ? 1 : 0;
         const sk = e.secteur || "";
@@ -1267,19 +1419,19 @@ const swatch = (k, label) => `<span><i class="sw" style="${swFill[k]}"></i>${esc
 function statsHtml(S) {
   const nE = S.engins.length, r = rate(S.tot);
   const scope = `Du ${esc(fmtLong(S.from))} au ${esc(fmtLong(S.to))} ${S.to.slice(0, 4)}`
-    + ` : <b>${plural(nE, "engin suivi", "engins suivis")}</b>${state.secteur !== "Tous" ? ` (secteur ${esc(state.secteur)})` : ""}, postes terminés uniquement.`;
-  if (!nE || !S.tot.exp) return `<div class="st-wrap"><p class="st-scope">${scope}</p>${emptyBox("Aucune donnée sur cette période", "Aucun poste terminé ou aucun engin suivi pour ce filtre.")}</div>`;
+    + ` : <b>${plural(nE, "engin suivi", "engins suivis")}</b>${state.secteur !== "Tous" ? ` (secteur ${esc(state.secteur)})` : ""}, journées terminées uniquement (aujourd'hui exclu).`;
+  if (!nE || !S.tot.exp) return `<div class="st-wrap"><p class="st-scope">${scope}</p>${emptyBox("Aucune donnée sur cette période", "Aucune journée terminée ou aucun engin suivi pour ce filtre.")}</div>`;
   const kpis = [
     kpi("Taux de réalisation", pct(r), `${int(S.tot.done)} check-lists faites sur ${int(S.tot.exp)} attendues`,
       r >= OBJ ? ["ok", `Objectif de ${CONFIG.OBJECTIF_REALISATION}\u00a0% atteint`] : ["warn", `Sous l'objectif de ${CONFIG.OBJECTIF_REALISATION}\u00a0%`]),
     kpi("Check-lists non faites", int(S.tot.exp - S.tot.done), `sur ${plural(S.days.length, "jour", "jours")}, soit ${(((S.tot.exp - S.tot.done) / S.days.length) || 0).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} par jour`),
     kpi("Check-lists avec défaut", pct(S.nChecks ? S.nAnom / S.nChecks : null), `${int(S.nAnom)} sur ${int(S.nChecks)} saisies ont au moins un point M ou HS`),
     kpi("Relevés HS", int(S.nHS), S.nHS ? `sur ${plural(S.hsEngins, "engin", "engins")} différents` : "aucun arrêt signalé", S.nHS ? ["bad", "Arrêts immédiats signalés"] : null),
-    S.worstPoste ? kpi("Poste le moins suivi", S.worstPoste.p.nom, `${pct(rate(S.worstPoste))} de réalisation`) : ""
+    S.worstPoste ? kpi("Équipe la moins suivie", S.worstPoste.p.nom, `${pct(rate(S.worstPoste))} de réalisation`) : ""
   ].join("");
 
   const objLeg = `<span><i class="sw-line"></i>Objectif ${CONFIG.OBJECTIF_REALISATION}\u00a0%</span>`;
-  const cDaily = card("daily", "Taux de réalisation par jour", `Part des check-lists faites sur les postes terminés. Axe resserré pour voir les écarts ; clique sur une journée pour l'ouvrir.`, {
+  const cDaily = card("daily", "Taux de réalisation par jour", `Part des check-lists faites sur les journées terminées. Axe resserré pour voir les écarts ; clique sur une journée pour l'ouvrir.`, {
     full: true, legend: `<span><i class="sw-line" style="border-color:var(--brand)"></i>Taux du jour</span>` + `<span><i class="sw" style="background:var(--m-solid);border-radius:50%"></i>Jour sous l'objectif</span>` + objLeg,
     table: tbl(["Date", "Faites", "Attendues", "Taux"], S.perDay.filter(x => x.exp).slice().reverse().map(x => [`${fmtWeekday(x.d)} ${fmtDate(x.d)}`, int(x.done), int(x.exp), pct(rate(x))]))
   });
@@ -1287,9 +1439,9 @@ function statsHtml(S) {
     legend: objLeg,
     table: tbl(["Secteur", "Faites", "Attendues", "Taux"], S.perSect.map(x => [x.name, int(x.done), int(x.exp), pct(rate(x))]))
   });
-  const cHeat = card("heat", "Réalisation par jour de la semaine et par poste", "Plus la case est foncée, mieux la check-list est faite.", {
+  const cHeat = card("heat", "Réalisation par jour de la semaine et par équipe", "Plus la case est foncée, mieux la check-list est faite.", {
     legend: `<span>Taux :</span>` + ["h0", "h1", "h2", "h3", "h4"].map((h, i) => `<span><svg width="12" height="12" aria-hidden="true"><rect class="${h}" width="12" height="12" rx="3"/></svg>${["< 70 %", "70 à 80 %", "80 à 90 %", `90 à ${CONFIG.OBJECTIF_REALISATION}\u00a0%`, `≥ ${CONFIG.OBJECTIF_REALISATION}\u00a0%`][i]}</span>`).join(""),
-    table: tbl(["Poste", ...JOURS.map(j => j.slice(0, 3) + "."), "Total"], POSTES.map(p => [p.nom, ...S.grid[p.i].map(c => pct(rate(c))), pct(rate(S.perPoste[p.i]))]))
+    table: tbl(["Équipe", ...JOURS.map(j => j.slice(0, 3) + "."), "Total"], POSTES.map(p => [p.nom, ...S.grid[p.i].map(c => pct(rate(c))), pct(rate(S.perPoste[p.i]))]))
   });
   const defLeg = swatch("hs", "HS (réparation urgente)") + swatch("m", "M (maintenance à prévoir)");
   const cPts = card("pts", "Points de contrôle en défaut", "Nombre de check-lists qui signalent le point en M ou en HS.", {
@@ -1305,7 +1457,7 @@ function statsHtml(S) {
   });
   const rows = S.perEngin.slice().sort((a, b) => (rate(a) ?? 2) - (rate(b) ?? 2) || cmpNat(a.e.nom, b.e.nom)).map(x => {
     const rr = rate(x), cls = rr == null ? "" : rateClass(rr);
-    const last = x.last ? `<span class="etat"><span class="code e-${x.last.level}">${x.last.level}</span><span class="etat-t">${LEVEL_TXT[x.last.level]}<span class="etat-s">${fmtShort(x.last.date)}, ${esc(posteNom(x.last.poste))}</span></span></span>` : `<span class="etat-s">Aucun relevé</span>`;
+    const last = x.last ? `<span class="etat"><span class="code e-${x.last.etat}">${x.last.etat}</span><span class="etat-t">${LEVEL_TXT[x.last.etat]}<span class="etat-s">${fmtShort(x.last.date)}, ${esc(posteNom(x.last.poste))}</span></span></span>` : `<span class="etat-s">Aucun relevé</span>`;
     return `<tr class="click" data-act="detail" data-e="${esc(x.e.key)}">
       <td><span class="engin num" style="font-size:17px">${esc(x.e.nom)}</span></td><td class="sect">${esc(x.e.secteur || "—")}</td>
       <td><div class="meter"><span class="meter-t"><i class="meter-f ${cls}" style="width:${rr == null ? 0 : (rr * 100).toFixed(1)}%"></i></span><b>${pct(rr)}</b></div></td>
@@ -1348,7 +1500,7 @@ const PLOTS = {
         g += `<text x="${cx(k)}" y="${H - B + 18}" text-anchor="middle">${n <= 7 ? `${fmtWeekday(x.d)} ${x.d.slice(8)}` : fmtShort(x.d)}</text>`;
     });
     g += `<line class="obj" x1="${L}" x2="${W - R + 4}" y1="${y(OBJ)}" y2="${y(OBJ)}"/><text class="k" x="${W - R + 8}" y="${y(OBJ) + 4}">Objectif ${CONFIG.OBJECTIF_REALISATION}\u00a0%</text>`;
-    // courbe (interrompue les jours sans poste terminé)
+    // courbe (interrompue les jours sans donnée)
     let d = "", pen = false;
     S.perDay.forEach((x, k) => { if (!x.exp) { pen = false; return; } d += `${pen ? "L" : "M"}${cx(k).toFixed(1)},${y(rate(x)).toFixed(1)}`; pen = true; });
     g += `<path d="${d}" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
@@ -1403,7 +1555,7 @@ const PLOTS = {
       });
       g += `<text class="v" x="${Lw + 7 * (cw + gap) + 8}" y="${yy + ch / 2 + 4}">${pct(rate(S.perPoste[pi]))}</text>`;
     });
-    return `<svg width="${W}" height="${T + POSTES.length * (ch + gap)}" role="img" aria-label="Taux de réalisation par jour de la semaine et par poste (en %)">${g}</svg>`;
+    return `<svg width="${W}" height="${T + POSTES.length * (ch + gap)}" role="img" aria-label="Taux de réalisation par jour de la semaine et par équipe (en %)">${g}</svg>`;
   },
   pts(S, W) { return stackBars(S.pts.map(x => ({ name: x.name, HS: x.HS, M: x.M })), W, "check-lists"); },
   eng(S, W) {
@@ -1469,7 +1621,7 @@ document.addEventListener("click", ev => {
   const a = t.dataset.act;
   if (a === "prev") setDate(addDays(state.date, -1));
   else if (a === "next") setDate(addDays(state.date, 1));
-  else if (a === "today") { state.poste = state.now.i; if (state.date !== state.now.date) setDate(state.now.date); else render(); }
+  else if (a === "today") { if (state.date !== state.now.date) setDate(state.now.date); else render(); }
   else if (a === "refresh") loadData();
   else if (a === "poste") { state.poste = Number(t.dataset.i); render(); }
   else if (a === "sig") { state.filtre = state.filtre === t.dataset.f ? "tous" : t.dataset.f; if (state.tab === "semaine") state.tab = "jour"; render(); }
@@ -1479,6 +1631,8 @@ document.addEventListener("click", ev => {
   else if (a === "open") openDetail(t.dataset.e, t.dataset.d, t.dataset.p, t.dataset.id);
   else if (a === "dposte") { state.detail.poste = Number(t.dataset.i); state.detail.id = null; renderDetail(); }
   else if (a === "close") $("#detail").close();
+  else if (a === "valider") openValid(t.dataset.e, t.dataset.id);
+  else if (a === "vclose") $("#valid").close();
   else if (a === "periode") { state.periode = Number(t.dataset.n); render(); }
   else if (a === "tbl") { state.tbl[t.dataset.c] = !state.tbl[t.dataset.c]; renderStatsView(); }
   else if (a === "day") { state.tab = "jour"; $("#tip").hidden = true; if (t.dataset.d !== state.date) setDate(t.dataset.d); else render(); }
@@ -1494,13 +1648,13 @@ $("#filtre").addEventListener("change", ev => { state.filtre = ev.target.value; 
 $("#tri").addEventListener("change", ev => { state.tri = ev.target.value; render(); });
 $("#q").addEventListener("input", ev => { state.q = ev.target.value; render(); });
 
-// Changement de poste et actualisation automatique
+// Changement de journée (à HEURE_DEBUT_JOURNEE) et actualisation automatique
 let lastRefresh = Date.now();
 setInterval(() => {
-  const n = shiftNow(), changed = n.date !== state.now.date || n.i !== state.now.i;
-  const followLive = state.date === state.now.date && state.poste === state.now.i;
+  const n = shiftNow(), changed = n.date !== state.now.date;
+  const followLive = state.date === state.now.date;
   state.now = n;
-  if (changed && followLive) { state.poste = n.i; if (state.date !== n.date) { setDate(n.date); return; } }
+  if (changed && followLive && state.date !== n.date) { setDate(n.date); return; }
   const due = Date.now() - lastRefresh > CONFIG.ACTUALISATION_MIN * 60e3;
   if (state.date >= addDays(n.date, -1) && (due || changed) && !state.loading && !$("#detail").open) { lastRefresh = Date.now(); loadData({ silent: true }); }
   else if (changed && ready()) render();
@@ -1563,18 +1717,18 @@ function demoStore() {
   const sect = (s, k) => [{ id: 10 + k, value: s }];
   const rows = []; let id = 1000;
   const hor = Object.fromEntries(E.map(e => [e[1], e[10]]));
-  const n = shiftNow();
+  const n = shiftNow(), arret926 = addDays(n.date, -18);
+  const equipe = i => ({ id: 30 + i, value: POSTES[i].court });
   for (let d = addDays(n.date, -95); d <= n.date; d = addDays(d, 1)) {
-    const wd = (isoDate(d).getDay() + 6) % 7, old = d < addDays(n.date, -45);
+    const wd = (isoDate(d).getDay() + 6) % 7, old = d < addDays(n.date, -45), today = d === n.date;
     for (const p of POSTES) {
-      const st = d < n.date ? "past" : p.i < n.i ? "past" : p.i === n.i ? "current" : "future";
-      if (st === "future") continue;
       E.forEach((e, k) => {
         if (/ext/i.test(e[9])) return;                    // engins à l'extérieur : pas de check-list
-        const pDone = st === "current" ? 0.6 : 0.965 - (p.i === 2 ? 0.08 : 0) - (wd === 6 ? 0.07 : wd === 5 ? 0.03 : 0)
-          - (e[8] === "Logistique" ? 0.04 : 0) - (old ? 0.05 : 0);
-        if (rnd() > pDone) return;
         const num = e[1];
+        if (num === "926" && d > arret926) return;         // engin HS à l'arrêt depuis 18 jours
+        const pDone = today ? [0.92, 0.6, 0.25][p.i] ?? 0.5
+          : 0.965 - (p.i === 2 ? 0.07 : 0) - (wd === 6 ? 0.07 : wd === 5 ? 0.03 : 0) - (e[8] === "Logistique" ? 0.04 : 0) - (old ? 0.05 : 0);
+        if (rnd() > pDone) return;
         hor[num] += 6 + Math.floor(rnd() * 3);
         const ans = {}, issues = [];
         Q.forEach((q, j) => {
@@ -1584,32 +1738,42 @@ function demoStore() {
             if (num === "503660" && j === 2 && d >= addDays(n.date, -1)) v = HS;
             if (num === "486720" && j === 4 && d >= addDays(n.date, -3)) v = M;
             if (num === "555629" && j === 8 && d >= addDays(n.date, -2)) v = M;
+            if (num === "926" && j === 1 && d === arret926) v = HS;
             if (v !== OK) issues.push(j);
             ans[q] = v;
           } else if (j === 9) ans[q] = rnd() < 0.15 ? NON : OUI;
           else if (j === 10) ans[q] = rnd() < 0.1 ? NON : OUI;
           else ans[q] = NON;
         });
-        const com = issues.map(j => num === "503660" && j === 2 ? "Klaxon HS, engin arrêté et signalé au chef d'équipe" : COM[j]).join(" ; ");
+        const com = issues.map(j => num === "503660" && j === 2 ? "Klaxon HS, engin arrêté et signalé au chef d'équipe"
+          : num === "926" && j === 1 ? "Freins HS, engin consigné en attente du loueur" : COM[j]).join(" ; ");
         id++;
         rows.push({ id, order: String(id), "Numéro check list": String(id), "Site": [{ id: 1, value: "LAMBRES" }], "N° Engin": link(num), "Date": d,
-          "Poste": [{ id: 20 + p.i, value: p.nom }], "Secteurs": sect(e[8] || SECT_SAISI[num], k), "Horamètre": String(hor[num]), ...ans, "Commentaire": com });
+          "Equipe": equipe(p.i), "Secteurs": sect(e[8] || SECT_SAISI[num], k), "Horamètre": String(hor[num]), ...ans, "Commentaire": com });
       });
     }
   }
+  // Exemples de suivi de maintenance déjà saisis
+  const lastOf = num => { for (let k = rows.length - 1; k >= 0; k--) if (rows[k]["N° Engin"][0].value === num) return rows[k]; };
+  const iso = (dd, h, m) => { const x = isoDate(dd); x.setHours(h, m, 0, 0); return x.toISOString(); };
+  Object.assign(lastOf("486720"), { [CF.suivi]: { id: 3, value: CONFIG.STATUTS.nonFaite }, [CF.suiviPar]: "Martin D.",
+    [CF.suiviCommentaire]: "Bandage commandé chez Manuloc, livraison prévue en fin de semaine.", [CF.suiviDate]: iso(addDays(n.date, -1), 16, 20) });
+  Object.assign(lastOf("549102"), { [Q[1]]: M, "Commentaire": "Freinage mou à l'essai", [CF.suivi]: { id: 1, value: CONFIG.STATUTS.faite },
+    [CF.suiviPar]: "Karim B.", [CF.suiviCommentaire]: "Purge du circuit de frein, essai OK.", [CF.suiviDate]: iso(n.date, 9, 10) });
   // Les 6 lignes réelles de l'export du 01/10/2026
   const X = (s) => s === "OK" ? OK : s === "M" ? M : s === "HS" ? HS : s === "Oui" ? OUI : NON;
-  [[7, "473839", "Après-midi", "Assemblage", "175", "OK OK OK OK OK OK OK OK M Oui Non Non"],
-   [8, "486720", "Après-midi", "En cyclage bouclier", "146", "OK OK OK OK OK OK M OK OK Non Non Oui"],
-   [9, "555629", "Après-midi", "Logistique", "5578", "OK OK OK OK OK OK OK OK OK Oui Oui Oui"],
-   [10, "549101", "Matin", "En cyclage Roue", "875", "OK OK OK OK OK OK OK OK M Non Oui Oui"],
-   [11, "503660", "Après-midi", "Assemblage", "563", "OK OK OK OK OK OK HS M HS Oui Oui Oui"],
-   [12, "503660", "Après-midi", "Assemblage", "5745", "OK M HS M M OK HS OK OK Oui Oui Oui"]].forEach(([rid, eng, poste, s, h, a]) => {
+  [[7, "473839", "Après-midi", "A", "Assemblage", "175", "OK OK OK OK OK OK OK OK M Oui Non Non"],
+   [8, "486720", "Après-midi", "B", "En cyclage bouclier", "146", "OK OK OK OK OK OK M OK OK Non Non Oui"],
+   [9, "555629", "Après-midi", "C", "Logistique", "5578", "OK OK OK OK OK OK OK OK OK Oui Oui Oui"],
+   [10, "549101", "Matin", "A", "En cyclage Roue", "875", "OK OK OK OK OK OK OK OK M Non Oui Oui"],
+   [11, "503660", "Après-midi", "B", "Assemblage", "563", "OK OK OK OK OK OK HS M HS Oui Oui Oui"],
+   [12, "503660", "Après-midi", "C", "Assemblage", "5745", "OK M HS M M OK HS OK OK Oui Oui Oui"]].forEach(([rid, eng, poste, eq, s, h, a]) => {
     const v = a.split(" ");
     rows.push({ id: rid, order: String(rid), "Numéro check list": String(rid), "Site": [{ id: 1, value: "LAMBRES" }], "N° Engin": link(eng), "Date": "2026-10-01",
-      "Poste": [{ id: 20 + matchPoste(poste), value: poste }], "Secteurs": sect(s, 0), "Horamètre": h,
+      "Poste": [{ id: 21, value: poste }], "Equipe": equipe(matchPoste(eq)), "Secteurs": sect(s, 0), "Horamètre": h,
       ...Object.fromEntries(Q.map((q, j) => [q, X(v[j])])), "Commentaire": null });
   });
+  rows.sort((a, b) => a.id - b.id);
   _demo = { engins, rows };
   return _demo;
 }
