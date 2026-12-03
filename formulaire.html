@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check-list engins – ouverture du formulaire</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#EDF0ED;color:#17221D;
+       font:16px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif;text-align:center;padding:20px}
+  a{color:#0E6B43;font-weight:600}
+</style>
+</head>
+<body>
+<p id="msg">Ouverture du formulaire…</p>
+
+<script>
+/* =========================================================
+   RÉGLAGES
+   ========================================================= */
+// Lien du formulaire Baserow, sans aucun paramètre
+const FORMULAIRE = "https://table.pingflow.io/form/iRl9Anuj8ppdmxdoTvfmmpBOcHb5epGm_5GfQDxm4P8";
+
+// Champs toujours pré-remplis
+const FIXES = { "Site": "LAMBRES" };
+
+// Avant cette heure, on remplit la date de la veille (le poste de nuit compte
+// pour le jour où il a commencé, comme dans l'application de suivi)
+const HEURE_DEBUT_JOURNEE = 5;
+
+// true = pré-remplir aussi le Poste selon l'heure (Matin 5h-13h, Après-midi 13h-21h, Nuit 21h-5h)
+const PREREMPLIR_POSTE = false;
+
+/* ========================================================= */
+const maintenant = new Date();
+const jour = new Date(maintenant);
+if (maintenant.getHours() < HEURE_DEBUT_JOURNEE) jour.setDate(jour.getDate() - 1);
+const deux = n => String(n).padStart(2, "0");
+const date = `${deux(jour.getDate())}/${deux(jour.getMonth() + 1)}/${jour.getFullYear()}`;   // JJ/MM/AAAA
+
+const params = new URLSearchParams();
+for (const [champ, valeur] of Object.entries(FIXES)) params.set("prefill_" + champ, valeur);
+params.set("prefill_Date", date);
+if (PREREMPLIR_POSTE) {
+  const h = maintenant.getHours();
+  params.set("prefill_Poste", h >= 5 && h < 13 ? "Matin" : h >= 13 && h < 21 ? "Après-midi" : "Nuit");
+}
+// Paramètres ajoutés au lien de cette page (ex. ?prefill_N° Engin=503660) : transmis au formulaire
+for (const [k, v] of new URLSearchParams(location.search)) if (/^(prefill|hide)_/.test(k)) params.set(k, v);
+
+const url = FORMULAIRE + "?" + params.toString();
+document.getElementById("msg").innerHTML = `Ouverture du formulaire…<br><a href="${url.replace(/"/g, "&quot;")}">Cliquer ici si rien ne se passe</a>`;
+location.replace(url);
+</script>
+</body>
+</html>
