@@ -40,6 +40,8 @@ button{cursor:pointer}
 .datebar input{background:#fff;color:var(--ink);border:0;border-radius:var(--r);padding:5px 10px;font:600 17px/1.2 var(--cond);height:36px}
 .btn-top{height:36px;min-width:36px;padding:0 12px;border-radius:var(--r);border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn-top:hover{background:rgba(255,255,255,.2)}
+a.btn-top{text-decoration:none}
+.liens{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
 .btn-top:disabled{opacity:.4;cursor:default}
 .btn-top.square{padding:0}
 .sync{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--brand-soft)}
@@ -340,7 +342,10 @@ td > .code{display:inline-block}
       <button class="btn-top" data-act="today" id="btn-today">Aujourd'hui</button>
     </div>
     <div class="sync" id="sync"></div>
-    <a class="btn-top" id="btn-form" target="_blank" rel="noopener" hidden>Remplir une check-list</a>
+    <div class="liens">
+      <a class="btn-top" id="btn-form" target="_blank" rel="noopener" hidden>Remplir une check-list</a>
+      <a class="btn-top" id="btn-cariste" target="_blank" rel="noopener" hidden>Ajouter un nouveau cariste</a>
+    </div>
   </header>
 
   <div id="banners"></div>
@@ -433,6 +438,7 @@ const CONFIG = {
 
   FORMULAIRE_URL: "https://table.pingflow.io/form/iRl9Anuj8ppdmxdoTvfmmpBOcHb5epGm_5GfQDxm4P8", // formulaire Baserow (pré-rempli depuis la fiche engin)
   PAGE_FORMULAIRE: "formulaire.html", // page d'entrée du formulaire (bouton « Remplir une check-list »)
+  FORMULAIRE_CARISTE: "https://table.pingflow.io/form/4YOfQCuWRGj_xVQuHiqgc_xf8Gy_pa2J9RlkZEVifqU?prefill_Site=LAMBRES", // bouton « Ajouter un nouveau cariste » ("" = masqué)
   LIGNE_BASEROW_URL: "",     // ex. "https://table.pingflow.io/database/123/table/456/789/row/{id}" (optionnel)
   FILTRE_API: true           // filtre les dates côté Baserow (repli automatique si non supporté)
 };
@@ -902,6 +908,7 @@ function render() {
   if ($("#q").value !== state.q) $("#q").value = state.q;
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === state.tab)));
   if (CONFIG.PAGE_FORMULAIRE) { const a = $("#btn-form"); a.hidden = false; a.href = CONFIG.PAGE_FORMULAIRE; }
+  if (CONFIG.FORMULAIRE_CARISTE) { const a = $("#btn-cariste"); a.hidden = false; a.href = CONFIG.FORMULAIRE_CARISTE; }
   renderSync(); renderBanners();
   const isStats = state.tab === "stats";
   $("#shifts").hidden = $("#daysum").hidden = isStats;
