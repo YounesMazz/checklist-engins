@@ -241,6 +241,18 @@ td > .code{display:inline-block}
 .suivi.s-faite,.suivi.s-ras{background:var(--ok-bg);border-color:#BFE3CB}
 .suivi.s-nonFaite{background:var(--m-bg);border-color:#F0CE8E}
 #valid{width:min(640px,96vw)}
+/* ---------- Formulaires ouverts dans la page ---------- */
+#fenetre{width:min(860px,96vw);height:94vh;max-height:none;overflow:hidden;margin-top:12px}
+#fenetre[open]{display:flex;flex-direction:column}
+.f-head{display:flex;align-items:center;gap:14px;padding:10px 12px 10px 20px;border-bottom:1px solid var(--line);flex:none}
+.f-title{margin:0;font:600 22px/1.1 var(--cond);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f-ext{margin-left:auto;font-size:13.5px;color:var(--ink-2);white-space:nowrap}
+.f-ext:hover{color:var(--ink)}
+.f-head .d-close{margin-left:0}
+.f-body{position:relative;flex:1;min-height:0;background:var(--paper)}
+.f-body::before{content:"Chargement du formulaire…";position:absolute;inset:0;display:grid;place-items:center;color:var(--ink-3)}
+.f-body iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+@media (max-width:560px){.f-ext{display:none}}
 .opts{border:0;padding:0;margin:4px 0 6px}
 .opts legend{font-weight:600;margin-bottom:8px}
 .opt{display:flex;gap:11px;align-items:flex-start;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-bottom:8px;cursor:pointer}
@@ -343,8 +355,8 @@ td > .code{display:inline-block}
     </div>
     <div class="sync" id="sync"></div>
     <div class="liens">
-      <a class="btn-top" id="btn-form" target="_blank" rel="noopener" hidden>Remplir une check-list</a>
-      <a class="btn-top" id="btn-cariste" target="_blank" rel="noopener" hidden>Ajouter un nouveau cariste</a>
+      <a class="btn-top" id="btn-form" data-act="fenetre" data-titre="Remplir une check-list" hidden>Remplir une check-list</a>
+      <a class="btn-top" id="btn-cariste" data-act="fenetre" data-titre="Ajouter un nouveau cariste" hidden>Ajouter un nouveau cariste</a>
     </div>
   </header>
 
@@ -386,6 +398,14 @@ td > .code{display:inline-block}
 <div id="tip" role="tooltip" hidden></div>
 <dialog id="valid" aria-labelledby="v-title"></dialog>
 <div id="toast" role="status" hidden></div>
+<dialog id="fenetre" aria-labelledby="f-title">
+  <div class="f-head">
+    <h2 class="f-title" id="f-title"></h2>
+    <a class="f-ext" id="f-ext" target="_blank" rel="noopener">Ouvrir dans un nouvel onglet</a>
+    <button class="d-close" data-act="fclose" aria-label="Fermer">×</button>
+  </div>
+  <div class="f-body"><iframe id="f-frame" title="Formulaire"></iframe></div>
+</dialog>
 
 <script>
 /* =====================================================================
@@ -1133,6 +1153,22 @@ function viewPoints(list) {
 }
 const emptyBox = (t, s) => `<div class="card empty"><b>${esc(t)}</b>${esc(s)}</div>`;
 
+/* ----- Formulaires ouverts dans la page (sans nouvel onglet) ----- */
+function openFenetre(url, titre) {
+  if (!url) return;
+  if ($("#detail").open) $("#detail").close();
+  $("#f-title").textContent = titre || "Formulaire";
+  $("#f-ext").href = url;
+  $("#f-frame").src = url;
+  // Hauteur : celle du cadre Baserow, sans dépasser la partie visible d'un écran courant
+  $("#fenetre").style.height = Math.min(innerHeight - 24, Math.max(560, (screen.availHeight || 900) - 280)) + "px";
+  $("#fenetre").showModal();
+}
+$("#fenetre").addEventListener("close", () => {
+  $("#f-frame").src = "about:blank";
+  loadData({ silent: true });                                         // affiche tout de suite la check-list saisie
+});
+
 /* ----- Fiche détail ----- */
 function openDetail(key, date, poste, id) {
   const e = state.model.byKey.get(key);
@@ -1153,6 +1189,8 @@ function formUrl(e, d, i) {
   u.searchParams.set("prefill_" + CF.engin, e.nom);
   if (POSTES[i]) u.searchParams.set("prefill_" + CF.equipe, POSTES[i].court);
   u.searchParams.set("prefill_" + CF.date, fmtDate(d));               // JJ/MM/AAAA
+  const sect = e.secteurRef || e.secteur;                             // secteur de l'engin (table Engins)
+  if (sect && CF.secteur) u.searchParams.set("prefill_" + CF.secteur, sect);
   return u.toString();
 }
 function renderDetail() {
@@ -1179,7 +1217,7 @@ function renderDetail() {
       : st === "current" ? ["Check-list à faire", `L'équipe ${eq} n'a pas encore saisi de check-list pour cet engin aujourd'hui.`]
       : ["À venir", `La journée du ${fmtDate(date)} n'a pas commencé.`];
     const f = st !== "future" ? formUrl(e, date, poste) : "";
-    body = `<div class="card empty"><b>${esc(msg[0])}</b>${esc(msg[1])}${f ? `<div class="d-actions" style="justify-content:center"><a class="btn primary" href="${esc(f)}" target="_blank" rel="noopener">Remplir la check-list</a></div>` : ""}</div>`;
+    body = `<div class="card empty"><b>${esc(msg[0])}</b>${esc(msg[1])}${f ? `<div class="d-actions" style="justify-content:center"><a class="btn primary" href="${esc(f)}" data-act="fenetre" data-titre="Remplir la check-list – engin ${esc(e.nom)}">Remplir la check-list</a></div>` : ""}</div>`;
   } else {
     body = list.map((c, k) => checkHtml(c, k, list.length)).join("");
   }
@@ -1624,6 +1662,11 @@ function setDate(d) {
 document.addEventListener("click", ev => {
   const t = ev.target.closest("[data-act],[data-tab]");
   if (!t) return;
+  if (t.dataset.act === "fenetre") {                                  // Ctrl/Cmd + clic : nouvel onglet, comme un lien normal
+    if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return;
+    ev.preventDefault(); openFenetre(t.href, t.dataset.titre); return;
+  }
+  if (t.dataset.act === "fclose") { $("#fenetre").close(); return; }
   if (t.dataset.tab) { state.tab = t.dataset.tab; $("#tip").hidden = true; render(); return; }
   const a = t.dataset.act;
   if (a === "prev") setDate(addDays(state.date, -1));
@@ -1663,7 +1706,7 @@ setInterval(() => {
   state.now = n;
   if (changed && followLive && state.date !== n.date) { setDate(n.date); return; }
   const due = Date.now() - lastRefresh > CONFIG.ACTUALISATION_MIN * 60e3;
-  if (state.date >= addDays(n.date, -1) && (due || changed) && !state.loading && !$("#detail").open) { lastRefresh = Date.now(); loadData({ silent: true }); }
+  if (state.date >= addDays(n.date, -1) && (due || changed) && !state.loading && !$("#detail").open && !$("#fenetre").open) { lastRefresh = Date.now(); loadData({ silent: true }); }
   else if (changed && ready()) render();
 }, 30e3);
 

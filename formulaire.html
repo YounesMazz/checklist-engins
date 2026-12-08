@@ -76,7 +76,7 @@ const HEURE_DEBUT_JOURNEE = 5;                // avant cette heure, la date pré
 const LOCALISATIONS_NON_SUIVIES = ["Extérieur"];
 const SECTEURS = ["Assemblage", "En cyclage bouclier", "En cyclage Roue", "Logistique"];
 // Champs Baserow
-const C = { engin: "N° Engin", date: "Date", equipe: "Equipe", commentaire: "Commentaire", site: "Site",
+const C = { engin: "N° Engin", date: "Date", equipe: "Equipe", commentaire: "Commentaire", site: "Site", secteur: "Secteurs",
             suivi: "Suivi maintenance", suiviPar: "Validé par", suiviCommentaire: "Commentaire maintenance", suiviDate: "Date suivi maintenance" };
 const E = { numero: "Numero Engin", secteur: "Secteur", site: "Site", localisation: "Localisation", modele: "Modèle" };
 
@@ -99,11 +99,12 @@ if (now.getHours() < HEURE_DEBUT_JOURNEE) jour.setDate(jour.getDate() - 1);
 const jourIso = `${jour.getFullYear()}-${pad(jour.getMonth() + 1)}-${pad(jour.getDate())}`;
 $("#jour").textContent = `Lambres 1, ${longDate(jourIso)}`;
 
-function formUrl(engin) {
+function formUrl(engin, secteur) {
   const p = new URLSearchParams();
   if (SITE) p.set("prefill_" + C.site, SITE);
   p.set("prefill_" + C.date, fr(jourIso));
   if (engin) p.set("prefill_" + C.engin, engin);
+  if (secteur) p.set("prefill_" + C.secteur, secteur);               // secteur de l'engin (table Engins)
   for (const [k, v] of new URLSearchParams(location.search)) if (/^(prefill|hide)_/.test(k)) p.set(k, v);
   return FORMULAIRE + "?" + p.toString();
 }
@@ -228,7 +229,7 @@ async function ecranEngin(e) {
     bloc = `<div class="alert ok"><h3>Aucun défaut en cours</h3><p>Dernière check-list conforme : ${esc(longDate(c.date))}${c.equipe ? `, équipe ${esc(c.equipe)}` : ""}.</p></div>`;
   }
   $("#app").innerHTML = `<div class="panel">${tete}<div class="panel-b">${bloc}
-    <div class="actions"><a class="btn primary" href="${esc(formUrl(e.nom))}">Remplir la check-list</a><button class="btn" id="autre">Choisir un autre engin</button></div></div></div>`;
+    <div class="actions"><a class="btn primary" href="${esc(formUrl(e.nom, e.secteur))}">Remplir la check-list</a><button class="btn" id="autre">Choisir un autre engin</button></div></div></div>`;
   $("#autre").addEventListener("click", () => { history.replaceState(null, "", location.pathname); ecranListe(); });
 }
 document.addEventListener("click", ev => {
